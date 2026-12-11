@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>简历拆解 · 交互动画</title>
+  <meta name="description" content="把简历上的每一行拆成可以动手玩的动画：LLM-Wiki、CodeGraph、用例生成、转自动化、执行、AI 闭环、Agent 评测、Redis 迁移、JobManager 2.0。">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='24' fill='%230b0b0b'/><text x='50' y='68' font-size='52' text-anchor='middle' fill='%23fcfcfb' font-family='Arial' font-weight='700'>R</text></svg>">
+  <link rel="stylesheet" href="assets/css/base.css">
+</head>
+<body>
+  <header class="topbar">
+    <button class="icon-btn" id="menuBtn" type="button" aria-label="打开目录">☰</button>
+    <a class="brand" href="#/"><span class="brand-mark">R</span>简历拆解 <small>每一行都是怎么做出来的 · 交互动画</small></a>
+    <span class="sp"></span>
+    <button class="icon-btn" id="themeBtn" type="button">🌙 深色</button>
+  </header>
+  <aside class="side" id="side" aria-label="目录"></aside>
+  <main class="main" id="main"></main>
+
+  <script src="assets/js/core.js"></script>
+  <script src="assets/js/modules/home.js"></script>
+  <!-- AI 测试提效 -->
+  <script src="assets/js/modules/knowledge.js"></script>
+  <script src="assets/js/modules/llmwiki.js"></script>
+  <script src="assets/js/modules/codegraph.js"></script>
+  <script src="assets/js/modules/casegen.js"></script>
+  <script src="assets/js/modules/datacli.js"></script>
+  <script src="assets/js/modules/case2auto.js"></script>
+  <script src="assets/js/modules/caserun.js"></script>
+  <script src="assets/js/modules/ailoop.js"></script>
+  <!-- Agent 评测体系 -->
+  <script src="assets/js/modules/evalbase.js"></script>
+  <script src="assets/js/modules/skillgate.js"></script>
+  <script src="assets/js/modules/regress.js"></script>
+  <!-- 业务质量保障 -->
+  <script src="assets/js/modules/redis.js"></script>
+  <script src="assets/js/modules/jobmanager.js"></script>
+  <script src="assets/js/modules/drill.js"></script>
+  <script src="assets/js/modules/sixsteps.js"></script>
+  <script>Viz.boot();</script>
+</body>
+</html>
