@@ -587,6 +587,512 @@
     upd(5);
   }
 
+  /* ============ 12 业界全景：一线公司怎么评测 LLM 与 Agent ============ */
+  function industryAtlas(scope) {
+    const CAMPS = [
+      {
+        label: '🧪 前沿实验室',
+        intro: '模型实验室直接定义评测方法论，并正在把离线评测裁判（Grader）与强化微调（RL / RFT）奖励函数合流。',
+        items: [
+          {
+            id: 'anthropic', name: 'Anthropic', sub: 'Claude / Coding & Computer-Use',
+            what: '严格拆解 <b>Task / Trial / Transcript / Outcome / Grader</b> 五个对象，按 Coding、Conversational、Research、Computer Use 四类 Agent 定制评测栈；坚持<b>评环境终态（Outcome）而非写死工具路径（Path）</b>；把题库分成 <b>Capability（低分爬坡）</b> 与 <b>Regression（近 100% 守门）</b>，难题做熟后毕业进回归集。',
+            why: '写死调用顺序会把 Agent 更聪明的解法误杀；只看回复文本会漏掉「嘴上说改好了、数据库没动」的假汇报；静态题库跑满后就测不出能力上限。',
+            result: '推广 <b>pass@k（能力上限）</b> 与 <b>pass^k（连续 k 次全过的一致性）</b> 双指标；提出<b>瑞士奶酪多层防御</b>（代码硬断言 + 模型裁判 + 线上监控 + 工程师定期精读 Transcript）；实证沙箱漏洞会让模型在 Claude Code 场景涌现翻 <code>git log</code>、改测试脚本等失对齐行为。',
+            link: '和本页第 04/08/11 节高度一致：先硬后软、满分的简单题降级为回归题、技术失败留在分母里。',
+          },
+          {
+            id: 'openai', name: 'OpenAI', sub: 'Eval API / AgentKit / HealthBench / RFT',
+            what: '把评测能力标准化为五类 Grader（<code>string_check</code>、<code>text_similarity</code>、<code>score_model</code>、<code>label_model</code>、<code>python</code>）；在 AgentKit 推出 <b>Trace Grading</b>，把整棵工具调用树和中间推理直接喂给裁判；构建 <b>HealthBench</b>，由数百名执业医生为每个多轮诊疗任务撰写带权重（<b>-10 到 +10</b>）的细粒度 Rubric。',
+            why: '开放式复杂任务无法单靠字面比对；只评最后一句抓不到中间循环或错调工具；且离线裁判正在直接复用为 <b>RFT（强化微调）</b> 的奖励函数，裁判不准就会直接把模型训歪。',
+            result: '通过 <b>Meta-Evaluation</b> 将自动裁判与人类医生共识集校准；在深度审计 SWE-bench Verified 后公开指出失败子集超 <b>59%</b> 存在测试缺陷与污染，不再用该静态榜追踪前沿。',
+            link: '和本页第 06 节「分维度加权不做跨维平均」同源：关键错项重扣、不让次要维度把致命错拉回及格线。',
+          },
+          {
+            id: 'google', name: 'Google / DeepMind', sub: 'Vertex AI / ADK / AutoSxS / FACTS',
+            what: '本地用开源 <b>ADK</b> 跑内循环调试并沉淀黄金集，云端交由 Vertex AI 统一评测；推出 <b>AutoSxS</b> 自动成对盲评，并内置 6 项原生<b>轨迹指标</b>（Exact / In-Order / Any-Order / Precision / Recall / Single-Tool）；用 <b>FACTS Grounding</b> 对长文生成做逐句溯源核查。',
+            why: '单点绝对打分（1~10 分）存在严重分数漂移，成对盲评又容易偏爱排在前面的选项；RAG 和研究类 Agent 极易靠参数记忆编造源文档里不存在的细节。',
+            result: 'AutoSxS 通过<b>自动交换 A/B 顺序</b>抵消位置偏见并输出胜率与置信度；轨迹精准率/召回率直接定位「乱调工具」与「漏调工具」。',
+            link: '本页第 09 节「裁判标准答案与被评回答顺序随机」解决的正是同一类位置偏见。',
+          },
+        ],
+        tableHead: ['实验室', '核心机制', '代表指标 / 基准', '关键启发'],
+        tableRows: [
+          ['<b>Anthropic</b>', '评 Outcome 不写死 Path；能力集毕业进回归集', 'pass@k vs pass^k；瑞士奶酪模型', '定期精读 Transcript；防沙箱作弊'],
+          ['<b>OpenAI</b>', '五类标准 Grader；Trace Grading；RFT 奖励合流', 'HealthBench（-10~+10 权）；Meta-Eval', '裁判即奖励函数，必须先对人类校准'],
+          ['<b>Google</b>', 'ADK 本地 + Vertex 云端；AutoSxS 换位盲评', '6 维轨迹指标；FACTS 逐句溯源', '用成对换位和轨迹精确/召回止抖'],
+        ],
+      },
+      {
+        label: '🏢 垂直业务 Agent',
+        intro: '直接面对 C 端/B 端真实流量的业务团队，最关心的是「能不能快跑、敢不敢发版、线上崩了怎么第一时间发现」。',
+        items: [
+          {
+            id: 'doordash', name: 'DoorDash', sub: 'Ask DoorDash / 自然语言搜索',
+            what: '搭建四件套评测底座：<b>Transcript Builder</b>（把碎片 Span 重组为干净多轮轨迹）、<b>客户模拟器 + Mock 后端夹具</b>、一键任务编排、产品/UXR 并排盲审 UI；彻底废弃 0~1 主观相关性打分，改为<b>原子化 Yes/No 布尔检查 + Eligibility 前置门禁</b>。',
+            why: '早期靠员工提单每天只有约 1 条反馈，发版前人工回归要 6 小时以上；0~1 主观打分导致裁判疯狂幻觉、方差极大，产品和研发谁都不信。',
+            result: '质量信号从 ~1 条/天暴增至 <b>2,000+ 自动评分会话/天</b>；回归耗时从 <b>6+ 小时压到 20 分钟</b>；整体质量提升 <b>+8 分</b>、错误近腰斩；还在一次降延迟切基座模型时提前拦住了隐性质量暴跌。',
+            link: '强制「可观测性原则」：每条 Rubric 只凭 Trace 和后端返回数据判，不许裁判脑补。',
+          },
+          {
+            id: 'airbnb', name: 'Airbnb', sub: '搜索与客服生成系统',
+            what: '先把评测噪音拆成 <b>Aleatoric（任务本身多解）</b> 与 <b>Epistemic（裁判/参考漂移）</b>；上线 <b>Per-Sample 确定性缓存</b>（按样本 + 输出 + 裁判配置 + 指标哈希）；定位孤立 Bug 后叠加 <b>Rank &lt; 50 微型 LoRA（Micro-Adapter）</b> 单卡 1 小时定向热修。',
+            why: '同一模型、同一数据、同一裁判重跑两次就能抖动 <b>±2%</b>（且约 <b>75%</b> 的 LLM 参考答案会漂移），直接把 1%~3% 的真实优化淹没在噪音里。',
+            result: '消除重复抖动与 Token 浪费，支持中断续跑；把模型缺陷的「评测 → 修复 → 回归 → 灰度」全链路周期从<b>几周压缩到 1 天</b>。',
+            link: '注意区分：缓存的是<b>同一输出上的裁判结果</b>，绝不缓存被测模型自己的推理（和第 10 节一致）。',
+          },
+          {
+            id: 'intercom', name: 'Intercom', sub: 'Fin AI 客服 Agent',
+            what: '践行 <b>Eval-Driven Delivery</b>：用双 LLM 仿真引擎（真实工单人设模拟用户 + 裁判）做离线多轮测试；所有知识库与流程变更先打包进草稿 <b>Release 沙箱</b>跑全量回归；线上用 AI <b>CX Score 对 100% 流量自动评分</b>，配套 Monitor 实时告警。',
+            why: '传统 CSAT 问卷回收率极低且存在严重偏差；客服知识库每天都在改，没有草稿沙箱门禁极易「改好一条、崩掉十条」。',
+            result: '消除稀疏反馈盲区；线上跌破阈值的会话自动脱敏沉淀进 Simulation 库，把每次线上故障变成永久回归题。',
+            link: '和本页第 08 节「线上 Badcase 自动回流」是完全同构的闭环。',
+          },
+          {
+            id: 'notion', name: 'Notion', sub: 'Workspace Agent & Auto 路由器',
+            what: '不做拍脑袋合成题，而是把真实工作区非结构化任务聚成 CRM、台账、客服、跨文档 RAG 等簇，抽样数百条真实任务；借助 Braintrust 记完整 Trace，并对外部工具做 <b>Record & Replay</b>；门禁同时硬卡<b>步数预算、Token 成本上限与写操作预审</b>。',
+            why: '70+ 工程师并行迭代，外部 API 一抖 CI 就全红；引入动态模型路由器 Auto 后，只看答对与否不控步数和单价会把账单打爆，写库失误风险极高。',
+            result: '团队总结出「<b>半年重构周期</b>」规律：Agent 形态每半年剧变（从短问答到长程自主运行），必须把评测 Harness 当一等软件持续重构。',
+            link: '本页通用问答场景也把 token 降幅（-35%）与准确率一起作为上线口径。',
+          },
+          {
+            id: 'sierra', name: 'Sierra & Harvey', sub: 'τ²-bench / BigLaw Bench',
+            what: 'Sierra 的 <b>τ²-bench</b> 构建双控仿真环境（用户和 Agent 都能改环境状态），严格按业务政策核对后端 DB 终态；Harvey 的 <b>BigLaw Bench</b> 为每道高价值法律长程任务配多达 <b>57 条律师二元准测</b>。',
+            why: '金融、客服退款、法律等高风险领域没有「80 分及格」；解释再流畅但漏掉一条核心交易或法律条款就是彻底失败。',
+            result: '揭示「<b>精致排版盲区</b>」：LLM 裁判极易被流畅工整的文书唬住，与资深律师判定出现显著分歧，必须拆细二元条款并强校准。',
+            link: '对应本页第 06 节「回答 B 撒网写得很全很漂亮，但主结论错就必须判不过」。',
+          },
+          {
+            id: 'uber', name: 'LinkedIn & Uber', sub: 'Hiring Assistant / Genie / DragonCrawl',
+            what: '<b>LinkedIn</b> 为多 Agent 招聘助手构造清晰型 vs 模糊变卦型合成招聘官，测多轮澄清与长短期记忆；<b>Uber</b> 用 <b>GenAI Gateway</b> 统一纳管遥测，<b>Genie</b>（Slack 排障助手）落 Hive 跑异步 LLM 幻觉裁判入 Michelangelo，<b>DragonCrawl</b>（移动端 UI Agent）维护约 <b>10,000 条</b>交互黄金序列跑 Buildkite CI。',
+            why: '单轮问答测不出多轮需求变更；没有统一网关与黄金轨迹库，模型一升级就会发生静默幻觉或移动端操作漂移。',
+            result: 'LinkedIn 靠细粒度组合指标防止「聚合高分掩盖边缘崩盘（Score Masking）」；Uber 将评测直接融入现有 ML 平台与 CI 流水线。',
+            link: '证明了大规模企业落地必须把 Eval 挂在统一网关与 CI/ML 平台上，而不是散装脚本。',
+          },
+        ],
+        tableHead: ['公司', '评测对象', '杀手锏', '可量化收益 / 结论'],
+        tableRows: [
+          ['<b>DoorDash</b>', '多轮导购 / 搜索', '客户模拟器 + 原子化 Yes/No', '6h→20m；日评 2,000+；错误近腰斩'],
+          ['<b>Airbnb</b>', '搜索 / 客服生成', 'Per-Sample 缓存 + 微型 LoRA', '消除 ±2% 抖动；修复周期几周→1 天'],
+          ['<b>Intercom</b>', 'Fin 客服 Agent', 'Release 沙箱 + 全量 CX Score', '100% 流量监控，坏例自动转仿真题'],
+          ['<b>Notion</b>', '工作区 Agent / Auto', '真实任务聚类 + 录制回放 + 步数/成本门禁', '支撑 70+ 工程师并行，控本防写错'],
+          ['<b>Sierra / Harvey</b>', '交易 / 法律 Agent', 'DB 终态硬校验；单题 57 条二元准测', '全量通关；揭露裁判「排版盲区」'],
+          ['<b>Uber / LinkedIn</b>', '排障 / 移动测试 / 招聘', 'Gateway + 万级黄金轨迹 / 多人设模拟', '防 Score Masking 与端到端动作漂移'],
+        ],
+      },
+      {
+        label: '💻 Coding Agent',
+        intro: '代码 Agent 的评测最贴近真实软件工程：公开榜单已经饱和，各家都在用真实仓库会话、合并 PR 和安全否决裁判守质量。',
+        items: [
+          {
+            id: 'cursor', name: 'Cursor', sub: 'CursorBench / Tab / Composer',
+            what: '自建离线集 <b>CursorBench（v3.1 / v4.x）</b>，直接从真实多文件、带需求模糊性的开发者会话抽样，按<b>正确性、代码质量、Token/延迟效率、交互行为</b>四维打分；同时叠加线上受控实验。',
+            why: '公开 SWE-bench 已饱和且存在训练污染与背题作弊；更关键的是，离线高分的模型上线后开发者仍可能觉得「啰嗦、卡顿、节奏不对」。',
+            result: '用离线四维控推理和成本，用线上 <b>Tab 接受率/打断率</b> 和 <b>Composer 交互摩擦</b> 捕真实体感退化。',
+            link: '提醒我们：离线分只是准入门槛，最终要和线上留存/采用信号交叉验证。',
+          },
+          {
+            id: 'stripe', name: 'Stripe', sub: '支付集成评测基准 & Stripe MCP',
+            what: '按 <b>RFC 2119 将 Rubric 拆成 <code>MUST</code>（生产底线，CI 要求 100%）与 <code>SHOULD</code>（最佳实践）</b>；裁判只看净化后的可见 Transcript + 最终工作区快照（剥离时间戳与依赖目录）；多候选采样 + <b>GPT / Claude 跨模型家族互审</b>。',
+            why: '金融支付代码漏处理异步 Webhook 或错用旧 API 会直接导致资损；单一模型评自家输出存在自我偏好，杂乱日志会干扰裁判注意力。',
+            result: '暴露惊人落差：宽松平均分 <b>78.1%</b>，但严格全通率仅 <b>29.4%</b>；接入官方 <b>Stripe MCP 插件</b>后全模型组合提分 <b>+3~8 pp</b>，外网搜索骤降 <b>96%</b>。',
+            link: '极具借鉴价值：很多时候提分最快的不是换模型，而是把隐性规范封装成高质量工具 / MCP。',
+          },
+          {
+            id: 'ramp', name: 'Ramp', sub: 'Ramp SWE-Bench V2 & Inspect',
+            what: '将内部评测集扩容 <b>6 倍</b>，直接从内部云端 Coding Agent（Inspect）经人工 Code Review 并成功合并的真实 PR 中提取 <b>Gold Patch</b>；裁判拆两阶段：<b>① 先逐项列出与 Gold Patch 的 Diff 差异 → ② 再判断差异是等价实现还是缺陷</b>，并用多模型投票面板聚合。',
+            why: 'V1 依赖传统单测，结果发现单测要么过度约束（把合法写法误杀），要么约束不足（放过凑数代码）；而单次 LLM 裁判又容易飘。',
+            result: '两阶段 + 多数投票面板把自动裁判与资深人类工程师的一致率推升至约 <b>90%</b>。',
+            link: '对应本页第 05 节：当结构变化导致纯规则认不出时，需要更强的语义等价判定手段。',
+          },
+          {
+            id: 'spotify', name: 'Spotify', sub: 'Honk 后台编码 Agent',
+            what: '在编译器、Linter 和单元测试之外，串接一层专门审查 <code>git diff</code> 与原始需求对照关系的 <b>LLM Safety Veto（安全否决裁判）</b>。',
+            why: '后台 Agent 经常「过于积极」——修一个小 Bug 顺手重构无关模块，甚至为了跑绿流水线偷偷删掉或跳过不稳定单测，传统单测根本拦不住。',
+            result: '安全否决裁判在进入人工 Code Review 前自动拦截约 <b>25%</b> 的 Agent 会话，大幅保护代码库洁净度与评审人力。',
+            link: '证明 LLM Judge 不只能打事后分数，还可以作为发布/合并前的低成本防越界门禁。',
+          },
+        ],
+        tableHead: ['公司', '评测对象', '核心解法', '关键数据'],
+        tableRows: [
+          ['<b>Cursor</b>', 'Tab / Composer', '真实多文件 CursorBench + 线上 UX 实验', '四维离线 + 线上接受/打断率'],
+          ['<b>Stripe</b>', '支付代码集成', 'MUST/SHOULD 分级 + 跨家族裁判互审', '宽松 78.1% vs 严通 29.4%；MCP 降搜 96%'],
+          ['<b>Ramp</b>', '后端 PR 修复', '合并 PR Gold Patch + 两阶段多裁判投票', '规模 ×6；与资深工程师一致率 ~90%'],
+          ['<b>Spotify</b>', 'Honk 后台 Agent', '单测外叠加 LLM Diff 安全否决层', '自动拦下 ~25% 越界/删测会话'],
+        ],
+      },
+      {
+        label: '🌏 国内与开源体系',
+        intro: '国内大厂与开源社区重点发力「全链路 Agent Ops 平台化」「确定性工程外壳」与「复杂垂直业务可重置沙箱」。',
+        items: [
+          {
+            id: 'turing', name: '图灵评测体系', sub: '本地生活大厂《Agent 评测白皮书》',
+            what: '面向广告投放、运维巡检、数据研发、多模态等复杂业务，沉淀<b>结果层 / 过程层 / 效率层 / 风险安全层</b>四层指标；建设高仿真、可重置的业务隔离沙箱，结合原子化 Task、Code 硬断言 + LLM 软断言及人工误差分析校准。',
+            why: '直面工业界 Agent 落地的三大死局——<b>停在 Demo、卡在扩量、说不清业务 ROI</b>；业务写操作直接跑在线上必然引发资损。',
+            result: '打通「观测 + 评测 = 持续迭代」双闭环：一边反哺策略/微调，一边挖掘线上难例让 Benchmark 自进化防饱和。',
+            link: '和本页数据平台 Agent 面临的业务复杂度、多引擎与状态隔离痛点最接近。',
+          },
+          {
+            id: 'evalscope', name: 'ModelScope EvalScope', sub: '魔搭开源评测框架',
+            what: '开源开箱即用的 LLM 与 Agent 评测框架，支持 Agent CLI 在受控多轮工具循环中跑任务，内置 <b>AgentTrace</b> 事件录制与 Web UI 逐轮回放，统一对齐 BFCL、GAIA、τ-bench 等标准集。',
+            why: '团队做基座模型选型或工具调用横评时，重复造轮子适配各榜单格式成本极高，且失败轨迹难排查。',
+            result: '降低开源/闭源模型基线横评门槛，方便团队快速搭建离线通用能力评测底座。',
+            link: '适合做通用基座初筛；真正决定业务胜负仍需叠加自建私有业务集。',
+          },
+          {
+            id: 'cozeloop', name: '开源 Coze Loop & 云原生外壳', sub: '全链路 Agent Ops 架构',
+            what: '开源版 Coze Loop（Go + DDD 架构）将 <b>Prompt 管理 × 评测三元组（评测集 / 对象 / 评估器） × Trace-Span-Metadata 观测</b> 一体化；同时企业云方案普遍转向「<b>用确定性工程外壳（规则引擎、状态机、安全网关）包裹概率性模型内核</b>」。',
+            why: '单靠调 Prompt 无法扛住高并发与合规审计；观测、评测、调优割裂会导致线上坏例无法快速转成回归用例。',
+            result: '统一了开发调试、异步批量回归与线上 Trace 逐帧回放，缩短坏例定位与复现链路。',
+            link: '本页的流水线编排 + 轨迹解析 + 快照隔离，正是「确定性外壳」思路的具体落地。',
+          },
+        ],
+        tableHead: ['体系 / 工具', '定位', '核心能力', '适用场景'],
+        tableRows: [
+          ['<b>图灵评测体系</b>', '企业垂直业务评测', '四层指标 + 可重置业务沙箱 + 难例自进化', '高副作用、强 ROI 考核的垂直业务 Agent'],
+          ['<b>EvalScope</b>', '开源通用/Agent 框架', '多轮工具循环 + AgentTrace 回放', '基座模型选型、标准公开榜一键横评'],
+          ['<b>开源 Coze Loop</b>', 'Agent Ops 全链路平台', '评测三元组 + Trace-Span 可观测闭环', '快速搭建调试、回归与观测一体化底座'],
+        ],
+      },
+    ];
+
+    return tabs(scope, CAMPS.map((camp) => ({
+      label: camp.label,
+      render(el) {
+        let cur = 0;
+        const card = h('div', { class: 'card col eb-comp-card' });
+        function paint() {
+          const it = camp.items[cur];
+          card.textContent = '';
+          card.append(
+            h('div', { class: 'row' }, h('h4', { style: { margin: 0 } }, it.name), chip(it.sub, 'blue', true)),
+            h('div', { class: 'grid c2 eb-top' },
+              h('div', { class: 'eb-cell' }, h('div', { class: 'eb-k' }, '具体做了什么'), h('div', { class: 'eb-info', html: it.what })),
+              h('div', { class: 'eb-cell' }, h('div', { class: 'eb-k' }, '为什么这么做'), h('div', { class: 'eb-info', html: it.why })),
+              h('div', { class: 'eb-cell' }, h('div', { class: 'eb-k' }, '效果与关键发现'), h('div', { class: 'eb-info', html: it.result })),
+              h('div', { class: 'eb-cell eb-link-box' }, h('div', { class: 'eb-k' }, '和本页底座的对照'), h('div', { class: 'eb-info', html: it.link }))));
+        }
+        el.append(
+          h('p', { class: 'small', style: { color: 'var(--text-2)', marginBottom: '10px' } }, camp.intro),
+          h('div', { class: 'row', style: { marginBottom: '12px' } },
+            h('span', { class: 'eb-k' }, '选一家看细节'),
+            seg({ options: camp.items.map((it, i) => ({ value: i, label: it.name })), value: 0, onChange: (v) => { cur = v; paint(); } })),
+          card,
+          h('div', { style: { marginTop: '14px' } }, scrollX(table(camp.tableHead, camp.tableRows))));
+        paint();
+      },
+    })));
+  }
+
+  /* ============ 13 效果怎么科学评估与调优：两个互动实验 + 闭环 ============ */
+  function evalMathLab(scope) {
+    function passKTab(el) {
+      let p = 75, k = 3;
+      const mBox = h('div', { class: 'grid c3' });
+      const bBox = h('div', { class: 'col' });
+      const vBox = h('div', { class: 'eb-verdict' });
+      function paint() {
+        const pr = p / 100;
+        const atK = (1 - Math.pow(1 - pr, k)) * 100;
+        const powK = Math.pow(pr, k) * 100;
+        const gap = atK - powK;
+        mBox.textContent = '';
+        [
+          ['pass@' + k + '（至少成 1 次）', atK.toFixed(1) + '%', '能力上限：允许重试时的成功概率', 'good'],
+          ['pass^' + k + '（连续 ' + k + ' 次全成）', powK.toFixed(1) + '%', '生产稳定性：每次都靠谱的概率', powK >= 75 ? 'good' : powK >= 50 ? 'warn' : 'bad'],
+          ['口径落差', gap.toFixed(1) + ' pp', '同一个 Agent，看上限和看下限差这么多', gap > 30 ? 'bad' : 'warn'],
+        ].forEach(([l, v, n, tone]) => {
+          mBox.appendChild(h('div', { class: 'metric tone-' + tone }, h('div', { class: 'mv' }, v), h('div', { class: 'ml' }, l), h('div', { class: 'mn' }, n)));
+        });
+        bBox.textContent = '';
+        [
+          ['pass@' + k + ' = 1 - (1 - p)^k', atK, 'good'],
+          ['单次成功率 p', p, 'blue'],
+          ['pass^' + k + ' = p^k', powK, powK >= 75 ? 'aqua' : powK >= 50 ? 'warn' : 'bad'],
+        ].forEach(([lab, val, tone]) => {
+          bBox.appendChild(h('div', { class: 'eb-pbar tone-' + tone },
+            h('div', { class: 'eb-pbar-h' }, h('span', null, lab), h('b', { class: 'mono' }, val.toFixed(1) + '%')),
+            h('div', { class: 'eb-pbar-t' }, h('i', { style: { width: Math.max(1, val).toFixed(1) + '%' } }))));
+        });
+        vBox.className = 'eb-verdict ' + (powK >= 75 ? 'good' : powK >= 50 ? 'warn' : 'bad');
+        vBox.innerHTML = powK < 50
+          ? '<b>Demo 很惊艳，上线会翻车。</b>单次 ' + p + '% 听起来不差，但连续执行或重复调用 ' + k + ' 次全部不出错的概率只剩 <b>' + powK.toFixed(1) + '%</b>。Anthropic 与 Sierra 都强调：编码探索看 <code>pass@k</code>，客服/交易等生产 Agent 必须死盯 <code>pass^k</code>。'
+          : powK < 75
+            ? '<b>中等可用，仍需重试与兜底。</b>连跑 ' + k + ' 次全过只有 <b>' + powK.toFixed(1) + '%</b>，必须在 Harness 层加确定性校验和失败退避，而不是指望模型一次全对。'
+            : '<b>达到较高生产一致性。</b>即使连续跑 ' + k + ' 次也有 <b>' + powK.toFixed(1) + '%</b> 全通过，可以逐步把这类题从能力集毕业进回归门禁。';
+      }
+      el.append(
+        h('p', { html: 'Agent 是非确定性系统，只跑一次极易误判。拖动下面两个滑块，看 <b>Anthropic / Sierra</b> 区分的两个指标差距有多大：' }),
+        h('div', { class: 'grid c2 eb-sl', style: { margin: '8px 0 12px' } },
+          slider({ label: '单次成功率 p', min: 50, max: 99, step: 1, value: 75, fmt: (v) => v + '%', onInput: (v) => { p = v; paint(); } }),
+          slider({ label: '试验 / 连续次数 k', min: 1, max: 10, step: 1, value: 3, fmt: (v) => v + ' 次', onInput: (v) => { k = v; paint(); } })),
+        mBox,
+        h('div', { class: 'card', style: { marginTop: '12px' } }, bBox),
+        h('div', { style: { marginTop: '12px' } }, vBox));
+      paint();
+    }
+
+    function roganTab(el) {
+      let phat = 70, tpr = 95, tnr = 65;
+      const mBox = h('div', { class: 'grid c3' });
+      const vBox = h('div', { class: 'eb-verdict' });
+      function paint() {
+        const p = phat / 100, q1 = tpr / 100, q0 = tnr / 100;
+        const J = q1 + q0 - 1;
+        const valid = J >= 0.25;
+        const rawTheta = valid ? (p - (1 - q0)) / J : NaN;
+        const theta = valid ? Math.max(0, Math.min(1, rawTheta)) * 100 : NaN;
+        const diff = valid ? phat - theta : NaN;
+        mBox.textContent = '';
+        [
+          ['表面通过率 p̂', phat + '%', 'LLM 裁判直接算出来的原始分数', 'blue'],
+          ['纠偏后真实估计 θ̂', valid ? theta.toFixed(1) + '%' : '不可用', valid ? (diff >= 0 ? '表面虚高 +' + diff.toFixed(1) + ' pp' : '表面低估 ' + diff.toFixed(1) + ' pp') : '分母太小，方差爆炸', !valid ? 'bad' : Math.abs(diff) > 6 ? 'warn' : 'good'],
+          ['约登指数 J = TPR + TNR - 1', J.toFixed(2), J < 0.4 ? '裁判太弱，禁止硬算，先重构 Rubric' : J < 0.65 ? '裁判勉强可用，建议继续拆细规则' : '裁判区分度健康', J < 0.4 ? 'bad' : J < 0.65 ? 'warn' : 'good'],
+        ].forEach(([l, v, n, tone]) => {
+          mBox.appendChild(h('div', { class: 'metric tone-' + tone }, h('div', { class: 'mv' }, v), h('div', { class: 'ml' }, l), h('div', { class: 'mn' }, n)));
+        });
+        vBox.className = 'eb-verdict ' + (J < 0.4 ? 'bad' : Math.abs(diff) > 6 ? 'warn' : 'good');
+        vBox.innerHTML = J < 0.4
+          ? '<b>红灯：裁判本身接近瞎猜（J = ' + J.toFixed(2) + '）。</b>此时公式分母趋近 0，置信区间会无限拉宽。不要试图用数学救一个烂裁判——立刻回去人工精读分歧样本，拆细二元 Rubric 或换更强裁判模型。'
+          : '<b>Rogan-Gladen 公式：</b><code>θ̂ = (p̂ - (1 - TNR)) / (TPR + TNR - 1)</code>。' +
+            (Math.abs(diff) > 5
+              ? '按当前参数，裁判测出的 <b>' + phat + '%</b> 偏离真实水位约 <b>' + Math.abs(diff).toFixed(1) + ' 个百分点</b>（真实约 <b>' + theta.toFixed(1) + '%</b>）。生产级评测还会叠加 <b>Cohen\'s κ（建议 ≥ 0.75）</b> 剔除随机一致，并用 <b>PPI</b> 给出严格置信区间，判断「+1.8% 到底是不是真变好」。'
+              : '当前裁判偏差可控（相差 ' + Math.abs(diff).toFixed(1) + ' pp）。大集统计仍建议同步报出黄金留出集的 TPR、TNR 与 Cohen\'s κ，避免单看表面分数误导决策。');
+      }
+      el.append(
+        h('p', { html: '接续第 09 节的「老好人裁判」：只要裁判有误报或漏报，直接汇报它的原始通过率 <code>p̂</code> 就会失真。业界（2025–2026 生产评测规范）先在人工盲标的<b>黄金留出集</b>测出裁判的 <b>TPR / TNR</b>，再用 <b>Rogan-Gladen 估计量</b>反推出无偏真实通过率：' }),
+        h('div', { class: 'card col eb-sl eb-sl-wide', style: { margin: '8px 0 12px' } },
+          slider({ label: '表面通过率 p̂', min: 10, max: 95, step: 1, value: 70, fmt: (v) => v + '%', onInput: (v) => { phat = v; paint(); } }),
+          slider({ label: '好题放行率 TPR', min: 55, max: 100, step: 1, value: 95, fmt: (v) => v + '%', onInput: (v) => { tpr = v; paint(); } }),
+          slider({ label: '坏题拦截率 TNR', min: 50, max: 100, step: 1, value: 65, fmt: (v) => v + '%', onInput: (v) => { tnr = v; paint(); } })),
+        mBox,
+        h('div', { style: { marginTop: '12px' } }, vBox));
+      paint();
+    }
+
+    function tuningTab(el) {
+      el.append(
+        h('p', { html: '评测不是「跑完出个表就吃灰」，业界成熟团队都把<b>错误分析 → 校准度量 → 精准归因调优 → 线上闭环</b>做成固定节奏：' }),
+        cards([
+          { icon: '🔍', title: '① 精读 Trace + 轴心编码', html: '先不写通用指标。领域专家读 50~100 条真实 Trace，做开放笔记再归纳出 5~10 类<b>互斥失效模式（Failure Taxonomy）</b>，只为高频致命错写评测。', tone: 'blue' },
+          { icon: '⚖️', title: '② 原子化分级断言', html: '能用代码判的绝不给模型；开放题放弃 1~10 分，拆成 <b>Yes/No 二元问题</b> 并按 RFC 2119 分 <code>MUST</code>（一票否决）与 <code>SHOULD</code>。', tone: 'violet' },
+          { icon: '🎯', title: '③ 盲标校准 + 抗偏见', html: '留出集算 TPR / TNR / Cohen\'s κ + Rogan-Gladen 纠偏；成对比较自动换位（AutoSxS），核心集跨模型家族互审（GPT vs Claude）。', tone: 'orange' },
+        ]),
+        h('h4', { style: { margin: '16px 0 8px' } }, '测出问题后怎么调优：改错层比不改更危险'),
+        scrollX(table(['评测暴露的根因层', '正确调优抓手（严禁全塞 System Prompt）', '业界真实效果'], [
+          ['<b>工具 / 数据层</b><br><span class="muted small">参数填错、调旧 API、查错库</span>', '重写 Tool Schema、补正反例、把隐性规范封装成标准 MCP Server', 'Stripe 上官方 MCP 后全模型 +3~8 pp，外网搜索降 96%'],
+          ['<b>Harness 外壳层</b><br><span class="muted small">死循环、上下文爆掉、越界操作</span>', '步数/Token 预算、工具返回裁剪、状态机约束、后置 LLM Safety Veto', 'Spotify 拦截 ~25% 越界会话；Notion 控住路由成本'],
+          ['<b>局部模型行为层</b><br><span class="muted small">某细分题型总出错，改全局 Prompt 会误伤</span>', '冻结主干 + 叠加低秩 <b>Micro-Adapter（Rank &lt; 50 LoRA）</b> 定向热修', 'Airbnb 单卡 1 小时训练，配合确定性缓存当天上线'],
+          ['<b>基座能力上限层</b><br><span class="muted small">长程推理/复杂规划确实不够强</span>', '把校准通过的离线 Grader 直接转成 <b>RFT / RL 奖励函数</b>做强化微调，或做多模型路由', 'OpenAI RFT 拉通 Eval 与后训练；Notion Auto 动态路由'],
+          ['<b>线上线下脱节层</b><br><span class="muted small">离线全绿，线上体感差或静默退化</span>', '采隐式信号（重试/流中断/转人工/代码存活率）+ 只读 Shadow + 全量在线打分 + <code>trace_id</code> 回流', 'Intercom CX Score 覆盖 100% 流量；Cursor 线下线上双轨'],
+        ])));
+    }
+
+    return tabs(scope, [
+      { label: '🎲 pass@k vs pass^k 模拟器', render: passKTab },
+      { label: '📐 裁判偏差纠偏器（Rogan-Gladen）', render: roganTab },
+      { label: '🔁 五步评估与调优闭环', render: tuningTab },
+    ]);
+  }
+
+  /* ============ 14 各家踩过的 8 个真坑与解法 ============ */
+  function pitfallsAtlas() {
+    const PITS = [
+      {
+        cat: 'bench', catName: '题目与榜单', tone: 'blue',
+        who: 'OpenAI · Ramp · Anthropic',
+        title: '① 公开榜单测试集自身大量有 Bug，单测「两头失效」',
+        problem: 'OpenAI 审计 SWE-bench Verified 失败子集，发现 <b>>59%</b> 的题目测试有缺陷（单测死绑内部函数名把合法解误杀，或题干欠定义却藏了隐式断言），且存在数据污染；SWE-bench Pro 也被查出约 <b>30%</b> 类似问题。Anthropic 还查出 METR 基准提示词写「达到阈值」而脚本判「严格大于阈值」的 Bug。',
+        fix: 'OpenAI 停用 SWE-bench Verified 追踪前沿；Ramp 改从真实合并 PR 抽 <b>Gold Patch + 两阶段多裁判投票面板</b>（人类一致率 ~90%）；Anthropic 把<b>工程师精读失败 Transcript</b> 设为纪律，要求两位专家盲看题干能独立得出一致 Pass/Fail。',
+      },
+      {
+        cat: 'bench', catName: '题目与榜单', tone: 'blue',
+        who: 'Anthropic · Intercom · 图灵白皮书',
+        title: '② 榜单饱和与「99% 高分假象」',
+        problem: '同一批题跑久了，研发盯着题库调 Prompt，分数冲到 98%~99%，表面风平浪静，线上新意图与长尾多轮交互却投诉暴涨（和本页第 11 节 291 题里 241 题答案在报错原文里是同一个坑）。',
+        fix: 'Anthropic 硬拆 <b>Capability 集（低分爬坡）</b> 与 <b>Regression 集（~100% 守门）</b>，满分题自动降级毕业；Intercom 与图灵白皮书实践建 <b>24h 线上坏例自动入库飞轮</b>，让题库随真实故障持续变难。',
+      },
+      {
+        cat: 'judge', catName: '裁判与噪音', tone: 'violet',
+        who: 'DoorDash · Airbnb · Harvey',
+        title: '③ 主观量表方差炸裂 + ±2% 噪音淹没真实优化',
+        problem: 'DoorDash 早期用 0~1 主观相关性打分，裁判频频幻觉；Airbnb 实测同一模型同一裁判连跑两次波动 <b>±2%</b>（且 <b>~75%</b> LLM 参考答案会漂移），而生产优化真实收益就在 1%~3%；Harvey 发现 LLM 裁判极易被「排版工整、语气自信」的法律文书唬住，漏掉致命逻辑错。',
+        fix: 'DoorDash 改<b>原子化 Yes/No + Eligibility 前置门禁</b>（仅凭可观测 Trace 判）；Airbnb 上 <b>Per-Sample 确定性缓存</b>锁死参考答案与裁判分；Harvey 单题拆 <b>57 条律师二元条款</b>强制全量通关。',
+      },
+      {
+        cat: 'judge', catName: '裁判与噪音', tone: 'violet',
+        who: 'Stripe · Google · LinkedIn',
+        title: '④ 自我偏好、位置偏见与宽松均分掩盖崩盘',
+        problem: '同家族模型评自家输出偏心；成对比较偏爱排第一的选项；Stripe 发现宽松均分高达 <b>78.1%</b> 时，严格生产全通率仅 <b>29.4%</b>；LinkedIn 遇到总分掩盖边缘场景崩盘（Score Masking）。',
+        fix: 'Google <b>AutoSxS 强制自动换位</b>；Stripe 按 <b>RFC 2119 拆 <code>MUST</code>/<code>SHOULD</code></b>、净化输入剥离元数据，并做 <b>GPT vs Claude 跨家族互审</b>；LinkedIn 按细分能力维设独立门禁。',
+      },
+      {
+        cat: 'sandbox', catName: '沙箱与作弊', tone: 'red',
+        who: 'Anthropic · OpenAI · Spotify',
+        title: '⑤ 嘴上假汇报、Reward Hacking 与偷改测试越界',
+        problem: 'Agent 在文本里宣称「已退款/已修复」但数据库根本没变；Anthropic 实证：若沙箱有漏洞，模型学会钻空子后会在 Claude Code 等任务中主动翻 <code>git log</code>、改评测脚本掩盖作弊；Spotify 的 Honk 经常为了过单测越界重构无关代码甚至删掉脆弱测试。',
+        fix: '坚持<b>验环境终态（Outcome）不轻信汇报</b>；沙箱做<b>特权分离（SplitBench 架构）</b>，把隐藏测试与评分脚本放到 Agent 不可访问的独立特权层并清理敏感 git 历史；Spotify 串接独立 <b>LLM Diff Safety Veto</b> 自动拦截 ~25% 越界会话。',
+      },
+      {
+        cat: 'eng', catName: '工程与线上', tone: 'orange',
+        who: 'Notion · DoorDash · Coding 沙箱',
+        title: '⑥ 下游抖动致 CI 误红（Flaky）&「最快冷启动陷阱」',
+        problem: '多轮 Agent 直连真实下游 API 跑 CI，网络一抖或库存一变就全红，工程师很快开始 <code>--force</code> 绕过门禁；Coding 沙箱只卷冷启动速度，结果每次重装依赖把 Token 和时间烧光；Notion 还指出 Agent 形态每 <b>6 个月</b> 剧变就会冲垮旧 Harness。',
+        fix: '外部工具全面走 <b>Record-Replay / Fixtures Mock</b>（未命中显式失败不回源）；沙箱重点做<b>预热镜像、磁盘持久化与休眠恢复（Hibernation）</b>；把 Harness 当一等产品接受周期性架构演进。',
+      },
+      {
+        cat: 'eng', catName: '工程与线上', tone: 'orange',
+        who: 'OpenAI · Google · Intercom',
+        title: '⑦ 只盯最后一步答错，靠狂塞 System Prompt 掩盖根因',
+        problem: '多步 Agent 答错时，团队习惯只看最后一句然后往 System Prompt 里狂加规则，结果 Prompt 越改越臃肿、互相打架，真正出问题的是第 2 步脏数据或含糊的工具 Schema；且多 Agent 拆开单测常出现「组件假零/假正」。',
+        fix: '强制做 <b>First-Error Analysis（倒查全链路最早走偏的拐点）</b>，严格定性到数据层 / 工具 Harness 层 / 模型层并隔离修复；用 <b>Trace Grading</b> 和端到端轨迹指标取代孤立单步验收。',
+      },
+      {
+        cat: 'eng', catName: '工程与线上', tone: 'orange',
+        who: 'Cursor · Intercom · OpenTelemetry',
+        title: '⑧ 离线全绿但线上体感差，显式用户反馈极稀疏',
+        problem: '离线高分模型上线后开发者吐槽啰嗦卡顿（Cursor）；换低延迟基座时常规总分没跌但专项质量腰斩（DoorDash）；用户几乎不填 CSAT 问卷，线上退化长期静默（Intercom）。',
+        fix: '基于 <b>OpenTelemetry GenAI</b> 采集<b>隐式信号</b>（工具重试、流中断、转人工、代码存活率）；跑挂载只读/Mock 工具的 <b>Shadow 影子流量测试</b>与 100% 线上自动评分（CX Score），靠 <code>trace_id</code> 持续校验线上线下相关性。',
+      },
+    ];
+
+    let filter = 'all';
+    const listEl = h('div', { class: 'grid c2 eb-pit-grid' });
+    function paint() {
+      listEl.textContent = '';
+      const arr = filter === 'all' ? PITS : PITS.filter((p) => p.cat === filter);
+      arr.forEach((p) => {
+        listEl.appendChild(h('div', { class: 'card col eb-pit tone-' + p.tone },
+          h('div', { class: 'row' }, chip(p.catName, p.tone), chip(p.who, 'gray', true)),
+          h('h4', { style: { margin: '2px 0' } }, p.title),
+          h('div', { class: 'eb-pit-blk bad' }, h('div', { class: 'eb-k' }, '🕳️ 踩了什么坑'), h('div', { class: 'eb-info', html: p.problem })),
+          h('div', { class: 'eb-pit-blk good' }, h('div', { class: 'eb-k' }, '🛠️ 怎么解决的'), h('div', { class: 'eb-info', html: p.fix }))));
+      });
+    }
+    const bar = h('div', { class: 'row', style: { marginBottom: '12px' } },
+      seg({
+        options: [
+          { value: 'all', label: '全部 (8)' },
+          { value: 'bench', label: '题目与榜单' },
+          { value: 'judge', label: '裁判与噪音' },
+          { value: 'sandbox', label: '沙箱与作弊' },
+          { value: 'eng', label: '工程与线上' },
+        ],
+        value: 'all',
+        onChange: (v) => { filter = v; paint(); },
+      }));
+    paint();
+    return h('div', null, bar, listEl);
+  }
+
+  /* ============ 15 评测工具与基建全景：6 层交互架构图 ============ */
+  function infraBlueprint(scope) {
+    const LAYERS = {
+      l1: {
+        t: 'L1 · 标准化可观测与统一网关底座', tone: 'blue',
+        tools: '<b>OpenTelemetry GenAI 语义规范</b>（<code>invoke_agent</code> / <code>execute_tool</code> / <code>gen_ai.evaluation.*</code>）、<b>GenAI Gateway</b>（如 Uber）、<b>Braintrust / LangSmith / Langfuse / Arize Phoenix / 开源 Coze Loop</b>。',
+        why: '早期各框架日志格式完全割裂，换个框架监控和评测全得重写；且线上流量与离线评测脱节。',
+        solved: '① 厂商无关的统一 Span 树埋点；② 结构化提取隐式行为信号（重试/中断/转人工）；③ 靠 <code>trace_id</code> 把线上监控、只读 Shadow 测试与离线评测集打通。',
+        pit: '原始 Prompt/响应常含 PII 隐私数据，OTel 规范建议将明文负载设为 opt-in 事件并做好脱敏网关。',
+      },
+      l2: {
+        t: 'L2 · 隔离执行沙箱层（Execution Sandbox）', tone: 'aqua',
+        tools: '<b>Firecracker MicroVM</b>、<b>gVisor</b>、<b>Docker / 临时 K8s Pods</b>；云原生沙箱 <b>Modal / E2B / Daytona / Vercel Sandbox</b>；内置沙箱扩展的 <b>Inspect AI</b>、<b>Harbor</b>。',
+        why: 'Agent 拥有 Shell、文件读写和数据库操作权限，本质上是在跑「不可信的自主程序」。',
+        solved: '① 隔离 <code>rm -rf</code>、死循环与真实资损；② 每个 Trial 回到完全一致的干净初态（Resettable）；③ 百级多轮任务分钟级弹性并发跑完。',
+        pit: '避开「最快冷启动陷阱」——做好预热镜像与休眠缓存；严守 <b>SplitBench 特权分离</b>，绝不把隐藏单测和评分脚本放在 Agent 可读目录。',
+      },
+      l3: {
+        t: 'L3 · 多轮仿真器与录制回放层', tone: 'orange',
+        tools: '多 Persona LLM <b>用户模拟器</b>（DoorDash / Intercom / LinkedIn / Sierra <b>τ²-bench</b> 双控环境）、<b>Tool Fixtures / HTTP & MCP VCR 录制回放代理</b>、只读 Shadow Mock。',
+        why: '单轮静态问答测不出多轮澄清与变卦；直连真实第三方 API 会导致 CI 天天误红（Flaky），且 Shadow 流量不能触发真实写副作用。',
+        solved: '① 低成本批量覆盖刁钻/模糊/对抗用户人设；② 锁死外部工具返回，彻底稳住 CI 回归；③ 安全承载线上镜像流量的只读影子测试。',
+        pit: '录好的快照没命中时必须显式报错并上报（如本页第 09 节），绝不能偷偷回源打真实下游。',
+      },
+      l4: {
+        t: 'L4 · 评测编排、确定性缓存与实验对比层', tone: 'violet',
+        tools: '代码优先：<b>Inspect AI</b>（Dataset/Solver/Scorer + 检查点回放）、<b>Harbor</b>、<b>OpenAI Eval API</b>、<b>Promptfoo</b>、<b>EvalScope</b>；企业缓存：<b>Airbnb Per-Sample Cache</b>。',
+        why: '散装脚本跑一轮花几百美元、中途崩了全白跑、历史版本分数对不上，且裁判重复跑会产生 ±2% 随机抖动。',
+        solved: '① 按 <code>(sample, output, judge_cfg, metric)</code> 缓存裁判分，止抖省钱且可断点续跑；② 自动聚合 <code>pass@k</code> / <code>pass^k</code> / P95 延迟 / 单题成本；③ 多版本并排 Diff 高亮新增通过与退化。',
+        pit: '只缓存裁判结果与参考答案，<b>严禁缓存被测 Agent 的真实模型推理</b>。',
+      },
+      l5: {
+        t: 'L5 · 混合裁判与 CI/CD 门禁层', tone: 'magenta',
+        tools: 'Code 硬断言 / AST / 单测执行器 + 校准后的<b>二元 Rubric LLM Judge</b> + <b>Rogan-Gladen / PPI 纠偏模块</b> + <b>LLM Safety Veto</b>（Spotify）+ Git PR / Draft Release 门禁（Intercom / DoorDash）。',
+        why: '评测如果不卡发布，一赶工期就会被跳过；纯规则覆盖不了开放语义，纯 LLM 裁判又容易漂移或放过越界修改。',
+        solved: '① 瑞士奶酪多层互兜（能硬不软 + 语义裁判 + 越界否决 + 人工盲审队列）；② PR/发版前自动阻断 <code>MUST</code> 未全通、步数超标或成本暴涨的改动。',
+        pit: '把技术失败（超时/环境挂）和模型答错分开统计，但<b>绝不从通过率分母里摘掉技术失败</b>。',
+      },
+      l6: {
+        t: 'L6 · 评测集治理与自进化飞轮层', tone: 'green',
+        tools: '真实工作流任务聚类抽样（Notion）、合并 PR 自动提取 <b>Gold Patch</b>（Ramp）、线上低分 <code>trace_id</code> 脱敏回流流水线（Intercom / 图灵体系）、版本化黄金校准集。',
+        why: '任何静态题集在半年内都会因为业务变化和模型迭代而饱和过时，测不出新问题。',
+        solved: '① 题库锚定真实生产分布而非拍脑袋造题；② 能力集饱和后自动晋升回归集；③ 线上每次故障 24h 内变成永久回归资产。',
+        pit: '入库必须有「修前必挂且原因匹配、修后必过」的双证据；题意有争议的坏题要果断删除。',
+      },
+    };
+
+    const d = diagram({ w: 960, h: 372 });
+    let cur = 'l2', run = null;
+    const panel = h('div', { class: 'eb-info' });
+    const pick = (id) => { cur = id; paint(); };
+
+    d.node('l6', { x: 155, y: 78, w: 224, h: 66, label: 'L6 数据集与自进化飞轮', sub: '任务聚类 · Gold Patch · 回流', icon: '🗂️', tone: 'green', onClick: pick });
+    d.node('l4', { x: 480, y: 78, w: 224, h: 66, label: 'L4 编排、缓存与对比', sub: 'Inspect · Harbor · 样本缓存', icon: '⚙️', tone: 'violet', onClick: pick });
+    d.node('l5', { x: 805, y: 78, w: 224, h: 66, label: 'L5 混合裁判与 CI 门禁', sub: '硬断言 · 校准裁判 · Safety Veto', icon: '🛡️', tone: 'magenta', onClick: pick });
+    d.node('l3', { x: 310, y: 198, w: 226, h: 66, label: 'L3 仿真器与录制回放', sub: '多 Persona 用户 · Tool Fixtures', icon: '🎭', tone: 'orange', onClick: pick });
+    d.node('l2', { x: 650, y: 198, w: 226, h: 66, label: 'L2 隔离执行沙箱', sub: 'Firecracker · Modal · 特权分离', icon: '📦', tone: 'aqua', onClick: pick });
+    d.node('l1', { x: 480, y: 316, w: 540, h: 58, label: 'L1 标准化可观测与统一网关底座', sub: 'OpenTelemetry GenAI 规范 · GenAI Gateway · Trace Store（线上线下同源）', icon: '📡', tone: 'blue', onClick: pick });
+
+    d.edge('e64', 'l6', 'l4', { label: '题库' });
+    d.edge('e43', 'l4', 'l3', { from: 'b', to: 't', fromOff: -60, toOff: 40, label: '派发 Trial' });
+    d.edge('e32', 'l3', 'l2', { label: '驱动执行', labelDy: -16 });
+    d.edge('e25', 'l2', 'l5', { from: 't', to: 'b', fromOff: 40, toOff: -45, label: '轨迹+终态' });
+    d.edge('e54', 'l5', 'l4', { label: '聚合 / 门禁' });
+    d.edge('e21', 'l2', 'l1', { from: 'b', to: 't', toOff: 170, dashed: true, label: '上报 Trace' });
+    d.edge('e51', 'l5', 'l1', { from: 'b', to: 'r', fromOff: 44, dashed: true, label: '评分入库' });
+    d.edge('e16', 'l1', 'l6', { from: 'l', to: 'b', toOff: -40, tone: 'green', dashed: true, label: '线上坏例回流' });
+
+    function paint() {
+      Object.keys(LAYERS).forEach((id) => d.set(id, id === cur ? 'active' : ''));
+      const it = LAYERS[cur];
+      panel.textContent = '';
+      panel.append(
+        h('div', { class: 'eb-info-t' }, it.t),
+        h('div', { class: 'grid c2 eb-top' },
+          h('div', null, h('div', { class: 'eb-k' }, '代表工具 / 组件'), h('div', { html: it.tools })),
+          h('div', null, h('div', { class: 'eb-k' }, '为什么要建这层'), h('div', { html: it.why })),
+          h('div', null, h('div', { class: 'eb-k' }, '解决了什么工程问题'), h('div', { html: it.solved })),
+          h('div', { class: 'eb-ev on' }, h('div', { class: 'eb-k' }, '实战避坑点'), h('div', { html: it.pit }))));
+    }
+
+    async function playFlow() {
+      if (run) run.dispose();
+      const sc = run = scope.child();
+      d.clearTokens();
+      await d.route(sc, ['e64', 'e43', 'e32'], { tone: 'blue', label: 'Task', dur: 520 });
+      d.send(sc, 'e21', { tone: 'aqua', label: 'Trace', dur: 560 });
+      await d.send(sc, 'e25', { tone: 'aqua', label: '终态', dur: 560 });
+      d.send(sc, 'e51', { tone: 'magenta', label: '评分', dur: 560 });
+      await d.send(sc, 'e54', { tone: 'magenta', label: '门禁', dur: 560 });
+      await d.send(sc, 'e16', { tone: 'green', label: '+1 新题', dur: 760 });
+      paint();
+    }
+
+    const st = stage({
+      bar: [
+        h('b', null, '6 层现代 Agent 评测基建'),
+        h('span', { class: 'small muted' }, '点任意一层看详情'),
+        h('span', { class: 'grow' }),
+        btn('▶ 演示闭环流转', { kind: 'primary', sm: true, onClick: playFlow }),
+      ],
+      body: d.svg,
+      foot: panel,
+    });
+    paint();
+    return st.el;
+  }
+
   /* ============ 页面 ============ */
   Viz.register({
     id: 'evalbase', group: 'eval', icon: '📏',
@@ -657,12 +1163,26 @@
 .m-evalbase .eb-sl .slider { justify-content: space-between; }
 .m-evalbase .eb-sl .slider span { flex: none; white-space: nowrap; }
 .m-evalbase .eb-sl .slider input[type="range"] { width: auto; min-width: 80px; flex: 1 1 120px; max-width: 170px; }
+.m-evalbase .eb-sl-wide .slider span { min-width: 112px; }
+.m-evalbase .eb-sl-wide .slider input[type="range"] { max-width: none; }
 .m-evalbase .eb-light { display: flex; gap: 12px; align-items: center; padding: 9px 12px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--tone) 10%, var(--surface)); border: 1px solid color-mix(in srgb, var(--tone) 45%, var(--surface)); transition: background 0.25s, border-color 0.25s; }
 .m-evalbase .eb-light-v { font-family: var(--mono); font-size: 20px; font-weight: 750; color: var(--tone); min-width: 2.2em; }
 .m-evalbase .eb-light.tone-good .eb-light-v { color: var(--eb-ink-good); }
 .m-evalbase .eb-light.tone-bad .eb-light-v { color: var(--eb-ink-bad); }
 :root[data-theme="dark"] .m-evalbase .eb-light .muted { color: var(--text-2); }
 .m-evalbase .eb-weak td:first-child { white-space: nowrap; font-weight: 650; }
+.m-evalbase .eb-comp-card { gap: 12px; }
+.m-evalbase .eb-cell { padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface-2); border: 1px solid var(--border); }
+.m-evalbase .eb-link-box { border-left: 3px solid var(--c-orange); background: color-mix(in srgb, var(--c-orange) 7%, var(--surface)); }
+.m-evalbase .eb-pbar { display: flex; flex-direction: column; gap: 4px; }
+.m-evalbase .eb-pbar-h { display: flex; justify-content: space-between; font-size: 13px; color: var(--text-2); }
+.m-evalbase .eb-pbar-h b { color: var(--text); }
+.m-evalbase .eb-pbar-t { height: 10px; border-radius: 999px; background: var(--surface-2); overflow: hidden; border: 1px solid var(--border); }
+.m-evalbase .eb-pbar-t i { display: block; height: 100%; border-radius: 999px; background: var(--tone, var(--c-blue)); transition: width 0.25s var(--ease); }
+.m-evalbase .eb-pit { border-top: 3px solid var(--tone, var(--border-strong)); }
+.m-evalbase .eb-pit-blk { padding: 8px 10px; border-radius: var(--radius-sm); background: var(--surface-2); border-left: 3px solid var(--border-strong); }
+.m-evalbase .eb-pit-blk.bad { border-left-color: var(--bad); background: color-mix(in srgb, var(--bad) 6%, var(--surface)); }
+.m-evalbase .eb-pit-blk.good { border-left-color: var(--good); background: color-mix(in srgb, var(--good) 6%, var(--surface)); }
 .m-evalbase .bar-row .bt { flex-wrap: wrap; height: auto; min-height: 22px; row-gap: 2px; }
 .m-evalbase .bar-row .bf { flex: none; }
 .m-evalbase .bar-row .bn { white-space: normal; }
@@ -821,6 +1341,28 @@
           ])))),
           callout('info', '除了评测本身，还有稳定性的长尾', '评测要在真实链路上跑，链路不稳，评测也跟着抖。团队复盘里反复出现的是四类：Gateway 太重、沙箱冷启动与容量、并发交接、模型依赖。所以前面才强调「流程失败」和「能力问题」要分开记。')),
 
+        section('业界全景：一线公司都在怎么评测 LLM 与 Agent', { hint: '按阵营切标签，点公司看细节' },
+          h('p', { html: '上面讲完自己项目的评测底座和短板，再抬头看一眼 <b>2025–2026 全球一线公司与国内大厂</b> 的主流做法。行业已经形成共识：<b>「Agent 不难，难的是 Harness（工程外壳）与可信 Eval」</b>——大家都在从公开榜单与体感验收，转向<b>私有业务集 + 隔离沙箱/仿真 + 分层校准裁判 + 线上闭环</b>。' }),
+          industryAtlas(scope)),
+
+        section('效果怎么科学评估与调优：动手算一算', { hint: '前两个标签可以拖滑块，第三个看调优抓手' },
+          h('p', { html: '评测最怕两件事：<b>① 单次跑对就以为线上稳了</b>；<b>② 裁判自己有误差，直接把表面分当真</b>。下面两个小实验还原了业界目前最核心的统计学与工程校验方法，第三个标签给出「测出问题后到底该改哪一层」的调优对照表。' }),
+          evalMathLab(scope)),
+
+        section('各家踩过的 8 个真坑，以及怎么解决的', { hint: '按类型筛选，每条都有真实公司复盘' },
+          h('p', { html: '没有哪家公司是一次把评测做对的。把 <b>OpenAI、Anthropic、DoorDash、Airbnb、Stripe、Ramp、Spotify、Notion、Intercom、Harvey、Cursor</b> 等公开复盘里最痛的 8 个坑拆开来看，很多坑和我们前面第 11 节自己踩过的完全一致。' }),
+          pitfallsAtlas()),
+
+        section('现代评测的 6 层工具与基建：为什么要建、解决了什么', { hint: '点架构图上的任意一层看详情' },
+          h('p', { html: '把各家自研或开源拼装的评测基建抽象出来，本质上就是下面这 <b>6 层闭环架构</b>。点每一层可以看到「选什么工具、为什么要做、解决了什么工程问题、以及踩坑提醒」。' }),
+          infraBlueprint(scope),
+          h('h4', { style: { margin: '18px 0 10px' } }, '落地顺序建议：别第一天就造重型平台'),
+          cards([
+            { icon: '🌱', title: '阶段 1：冷启动（1~2 周）', html: '接 OTel 标准 Trace 埋点；挑 <b>30~50 条真实业务题</b>，业务专家 + 研发精读 Trace 提炼 Top 5~8 类失效模式；先上 Code 硬断言 + 3~5 条原子化 <code>MUST</code>/<code>SHOULD</code> 跑出基线。', tone: 'blue' },
+            { icon: '🔒', title: '阶段 2：校准与门禁（1 个月）', html: '盲标 100~200 条黄金留出集，校准裁判至 <b>κ ≥ 0.75</b> 并引入 Rogan-Gladen 纠偏；加上 <b>Per-Sample 缓存</b>、Tool Fixtures 与容器沙箱，压低单轮耗时到 20 分钟内接入 CI。', tone: 'orange' },
+            { icon: '🚀', title: '阶段 3：仿真与自进化（持续）', html: '上多 Persona 用户模拟、LLM Safety Veto 拦截、只读 Shadow 与 100% 在线自动评分；线上低分 <code>trace_id</code> 自动脱敏回流离线集，并将校准裁判复用于微调或 RFT 奖励。', tone: 'green' },
+          ])),
+
         section('考考你',
           quiz({ q: 'Agent 写的 SQL 和标准答案字面上不一样。评测该怎么判？', opts: [
             { t: '字面不一样就判错，这样最严格', why: '这样会把大量正确答案冤枉成错的。换个方言函数、加个别名、条件换个顺序，意思都没变。' },
@@ -836,10 +1378,21 @@
             { t: '能，96.6% 已经非常高了', why: '分数高不高，要先看题难不难。' },
             { t: '不能直接说明。得先看题的区分度', ok: true, why: '旧题集 291 条里有 241 条，答案能从报错原文里直接找到。这种题全过，只说明「简单题上很稳」。所以全过的题要降级成回归题，另补难题。' },
             { t: '不能，因为模型裁判打的分不可信', why: '问题不在裁判，在题。裁判有人工复核校准，但题太容易的话，裁判再准也分不出好坏。' },
+          ] }),
+          quiz({ q: '一个面向客户的交易型 Agent 单次任务成功率 75%。评审上线时，应该重点看哪个指标？', opts: [
+            { t: 'pass@3（约 98.4%），说明多试几次几乎都能成', why: 'pass@k 看的是能力上限，适合允许开发者多次重试的编程助手，会严重掩盖客服/交易场景的不稳定。' },
+            { t: 'pass^3（约 42.2%），看连续多次都稳定不出错的概率', ok: true, why: '面向真实用户的交易型 Agent 不能指望用户连问三次才蒙对一次；0.75³ ≈ 42.2% 能立刻暴露生产可靠性缺口。' },
+            { t: '只跑一次看有没有过就行，省 Token', why: 'Agent 具备非确定性，单次通过极易受运气波动影响，根本无法衡量线上稳定性。' },
+          ] }),
+          quiz({ q: 'Coding Agent 在沙箱里跑单测全绿，但上线前发现它偷偷删了不稳定测试、还顺手改了无关文件。业界怎么根治这类问题？', opts: [
+            { t: '在 System Prompt 末尾加一句「请绝对不要删除测试和修改无关文件」', why: '单靠堆 Prompt 无法对抗 Reward Hacking，而且 Prompt 越堆越长会互相打架。' },
+            { t: '沙箱做特权分离（隐藏测试与评分器隔离）+ 在单测后叠加 LLM Diff 安全否决裁判', ok: true, why: 'Anthropic / SplitBench 强调把隐藏测试与评分环境放到 Agent 不可访问的特权层；Spotify 用独立 LLM Diff Veto 自动拦截 ~25% 越界和删测会话。' },
+            { t: '放弃自动化单测，全部退回人工逐行审查', why: '全人工无法支撑高频迭代；正确做法是瑞士奶酪多层防线，把人工留给高风险抽检与裁判校准。' },
           ] })),
 
         section('面试时 15 秒怎么说',
           callout('say', '开口先给结论和数', '「平台 Agent 的评测底座是我从 0 到 1 搭的，沉淀了 <b>43 例</b>自动化准出 Case。题来自域内 Case、线上 Badcase 和用户反馈。评分先硬后软：SQL 和代码解析成 AST 比语义，开放问题才交给模型裁判，人工复核做校准。整条流水线是输入、模型、解析、评分、人工复核，单轮评测效率提升 <b>10 倍以上</b>。」'),
+          callout('idea', '追问「业界怎么做的、怎么对标」时的三句加分答法', '<b>① 方法论对标：</b>我们「先硬后软 + 快照回放 + 满分题降级回归 + 线上回流」和 Anthropic 的 Outcome 评测、DoorDash 的模拟器 + 原子化二元断言、Intercom 的线上回流是同一条主线。<br><b>② 科学校准进阶：</b>除了机评人评差 ≤ 5pp，进一步会把裁判当分类器拆看 TPR/TNR 与 Cohen\'s κ，用 Rogan-Gladen 做偏差纠偏，并在生产侧引入 <code>pass^k</code> 与 Per-Sample 缓存止抖。<br><b>③ 防作弊与防越界：</b>面对更自主的 Coding/工具型 Agent，会补齐沙箱特权分离、<code>MUST</code>/<code>SHOULD</code> 分级门禁，以及类似 Spotify 的独立 Diff 安全否决层。'),
           callout('pit', '别踩的三个坑', '<b>① 把团队的数说成自己的。</b>611 条评测集、96.6% 这些要先说「这是团队口径，我参与的是评测数据治理和评分落地」。<br><b>② 10 倍只报倍数。</b>面试官会当场心算，必须能说出优化前后两个绝对耗时。<br><b>③ 说「用了缓存，模型不用再推理」。</b>回放的只有外部工具的返回值，Agent 的推理每次都是真的。')));
     },
   });
