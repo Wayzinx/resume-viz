@@ -1,7 +1,7 @@
 /* Agent 评测底座 —— 怎么知道一个 Agent 变好了还是变差了 */
 (function () {
   'use strict';
-  const { h, section, callout, chip, btn, seg, slider, metrics, cards, tabs, quiz, beforeAfter, legend, table, stage, bars, diagram, player } = Viz;
+  const { h, section, callout, chip, btn, seg, slider, metrics, cards, tabs, quiz, beforeAfter, legend, table, stage, bars, diagram, player, tween, whenVisible } = Viz;
 
   /** 在 sc 存活期间反复执行 fn；sc 被销毁后自动停下 */
   function loop(sc, fn, gap) {
@@ -10,6 +10,159 @@
   const scrollX = (el) => h('div', { class: 'eb-x' }, el);
   const pre = (txt) => h('pre', { class: 'codeblock eb-pre' }, txt);
   const team = () => chip('团队口径 · 本人参与评测数据治理与评分落地', 'gray');
+
+  /* ============ 01 阅卷类比 ↔ Agent 评测动画 ============ */
+  function analogyStage(scope) {
+    let mode = 'class', run = null;
+    const svgBox = h('div', { class: 'eb-svg-box' });
+    const MAPS = {
+      class: {
+        nodes: [
+          { label: '答法各异的学生', sub: '同一道题每次列式不同', icon: '👨‍🎓', tone: 'blue' },
+          { label: '固定题库', sub: '这周下周考同一套卷', icon: '📚', tone: 'orange' },
+          { label: '分层阅卷', sub: '计算看式子 · 作文按细则', icon: '✍️', tone: 'violet' },
+          { label: '教研组抽查', sub: '校对老师打分准不准', icon: '👩‍🏫', tone: 'green' },
+        ],
+        edges: ['做卷子', '交卷评阅', '抽检校准'],
+        note: '不能逐字照搬标准答案 → 固定题库 + 按题型分层批改 + 抽查校准',
+      },
+      eval: {
+        nodes: [
+          { label: '被测 Agent', sub: '每次推理轨迹都不一样', icon: '🤖', tone: 'blue' },
+          { label: '43 例评测集', sub: '输入 · 初始环境 · 成功标准', icon: '📋', tone: 'orange' },
+          { label: '先硬后软评分', sub: 'AST 语义比对 + 模型裁判', icon: '⚖️', tone: 'violet' },
+          { label: '人工复核校准', sub: '机评人评差 ≤ 5pp', icon: '🧑', tone: 'green' },
+        ],
+        edges: ['独立会话跑', '解析+分层判', '盲审对齐'],
+        note: '学生 = Agent ｜ 题库 = 评测集 ｜ 看式子意思 = AST ｜ 细则老师 = 模型裁判 ｜ 教研组 = 人工复核',
+      },
+    };
+    function draw() {
+      if (run) run.dispose();
+      const sc = run = scope.child();
+      const cfg = MAPS[mode];
+      svgBox.textContent = '';
+      const d = diagram({ w: 920, h: 218 });
+      const P = [
+        { x: 100, y: 88, w: 158, h: 66 },
+        { x: 340, y: 88, w: 158, h: 66 },
+        { x: 580, y: 88, w: 158, h: 66 },
+        { x: 820, y: 88, w: 158, h: 66 },
+      ];
+      cfg.nodes.forEach((n, i) => d.node('n' + i, Object.assign({}, P[i], n)));
+      d.edge('e0', 'n0', 'n1', { label: cfg.edges[0], labelDy: 16 });
+      d.edge('e1', 'n1', 'n2', { label: cfg.edges[1], labelDy: 16 });
+      d.edge('e2', 'n2', 'n3', { label: cfg.edges[2], labelDy: 16 });
+      d.note('nt', { x: 460, y: 184, text: cfg.note, tone: mode === 'class' ? 'violet' : 'aqua', temp: false });
+      svgBox.appendChild(d.svg);
+      loop(sc, async () => {
+        d.set(['n0', 'n1', 'n2', 'n3'], '');
+        for (let i = 0; i < 3; i++) {
+          d.set('n' + i, 'active');
+          await d.send(sc, 'e' + i, { tone: cfg.nodes[i].tone, dur: 520 });
+        }
+        d.set('n3', 'good');
+        await sc.sleep(1050);
+      }, 260);
+    }
+    const modeSeg = seg({
+      options: [{ value: 'class', label: '🏫 阅卷类比' }, { value: 'eval', label: '🤖 对应评测底座' }],
+      value: 'class',
+      onChange: (v) => { mode = v; draw(); },
+    });
+    const st = stage({
+      bar: [modeSeg, h('span', { class: 'small muted' }, '切一下看类比如何一一对应到工程组件')],
+      body: svgBox,
+    });
+    draw();
+    return st.el;
+  }
+
+  /* ============ 03 三个问题 + 先锁五样控制板 ============ */
+  function threeQStage(scope) {
+    const ROWS = [
+      { id: 0, q: '① 哪些场景值得投？', m: '线上真实流量回流', ms: '看泛化 · 抓真实长尾', o: '🧭 决定投入方向', tone: 'blue', tip: '线上用户在问什么、哪里答砸了，决定了评测和研发资源往哪投。' },
+      { id: 1, q: '② 新方案比旧的好吗？', m: '分场景 Benchmark', ms: '同题同尺 · 新旧对照', o: '⚔️ 证明效果上限', tone: 'violet', tip: '同一批题、同一套评分标准，让新旧模型/策略同台比拼。' },
+      { id: 2, q: '③ 发版怎么防回退？', m: '离线固定准出集', ms: '43 例冻结 · 发版必跑', o: '🚧 不达标禁发布', tone: 'orange', tip: '一批锁死的回归准出题，低于达标线直接拦在发布门外。' },
+    ];
+    const d = diagram({ w: 920, h: 244 });
+    let cur = 2, run = null;
+    const tipEl = h('div', { class: 'eb-verdict' });
+    const pickRow = (i) => { cur = i; paint(); };
+    ROWS.forEach((r, i) => {
+      const y = 44 + i * 78;
+      d.node('q' + i, { x: 138, y, w: 224, h: 52, label: r.q, tone: r.tone, onClick: () => pickRow(i) });
+      d.node('m' + i, { x: 472, y, w: 214, h: 52, label: r.m, sub: r.ms, tone: r.tone, onClick: () => pickRow(i) });
+      d.node('o' + i, { x: 786, y, w: 196, h: 52, label: r.o, tone: r.tone, onClick: () => pickRow(i) });
+      d.edge('ea' + i, 'q' + i, 'm' + i, { label: '对应', labelDy: 14 });
+      d.edge('eb' + i, 'm' + i, 'o' + i, { label: '输出', labelDy: 14 });
+    });
+    function paint() {
+      if (run) run.dispose();
+      const sc = run = scope.child();
+      d.reset();
+      ROWS.forEach((r, i) => {
+        const on = i === cur;
+        d.set(['q' + i, 'm' + i, 'o' + i, 'ea' + i, 'eb' + i], on ? '' : 'dim');
+        if (on) d.set(['ea' + i, 'eb' + i], 'active flow');
+      });
+      const r = ROWS[cur];
+      tipEl.className = 'eb-verdict good';
+      tipEl.innerHTML = '<b>' + r.q + '</b> → 靠 <b>' + r.m + '</b>：' + r.tip;
+      loop(sc, async () => {
+        d.set('q' + cur, 'hot');
+        await d.send(sc, 'ea' + cur, { tone: r.tone, dur: 460 });
+        d.set('m' + cur, 'active');
+        await d.send(sc, 'eb' + cur, { tone: r.tone, dur: 460 });
+        d.set('o' + cur, 'good');
+        await sc.sleep(850);
+        d.set(['q' + cur, 'm' + cur, 'o' + cur], '');
+      }, 220);
+    }
+
+    const LOCKS = [
+      { k: '评测集', miss: '换批简单题就能刷出高分，没法横向比' },
+      { k: '主指标', miss: '分数出来后容易临时换一个好看的统计口径' },
+      { k: 'baseline', miss: '只看绝对分，不知道新方案到底涨了还是跌了' },
+      { k: '达标线', miss: '上线前变成扯皮「差不多就行」，门禁失效' },
+      { k: '发布形式', miss: '跑完离线报告吃灰，没人按结果拦截或灰度' },
+    ];
+    const locked = LOCKS.map(() => true);
+    const lockRow = h('div', { class: 'row' });
+    const lockMsg = h('div', { class: 'eb-verdict' });
+    const lockBtns = LOCKS.map((l, i) => {
+      const b = h('button', { type: 'button', class: 'eb-lock on', onclick: () => { locked[i] = !locked[i]; updLocks(); } });
+      lockRow.appendChild(b);
+      return b;
+    });
+    function updLocks() {
+      const open = [];
+      LOCKS.forEach((l, i) => {
+        lockBtns[i].classList.toggle('on', locked[i]);
+        lockBtns[i].textContent = (locked[i] ? '🔒 ' : '🔓 ') + l.k;
+        if (!locked[i]) open.push(l);
+      });
+      if (!open.length) {
+        lockMsg.className = 'eb-verdict good';
+        lockMsg.innerHTML = '<b>✅ 五样全锁，准许开工：</b>规则定在跑分之前，谁也没法「分数出来后再挑好看口径」。点任意一把锁试试漏掉它会怎样。';
+      } else {
+        lockMsg.className = 'eb-verdict bad';
+        lockMsg.innerHTML = '<b>⚠️ 漏锁了「' + open.map((x) => x.k).join('、') + '」：</b>' + open[0].miss + '。少锁一样，这个场景的评测就不算完成。';
+      }
+    }
+    const qSeg = seg({ options: ROWS.map((r) => ({ value: r.id, label: r.q })), value: 2, onChange: pickRow });
+    const st = stage({
+      bar: [qSeg],
+      body: h('div', { class: 'eb-svg-box' }, d.svg),
+      foot: h('div', { class: 'col' }, tipEl,
+        h('div', { class: 'eb-lock-box col' },
+          h('div', { class: 'eb-k' }, '硬规矩互动板：先锁五样再开工（点锁开关试试少一样会怎样）'),
+          lockRow, lockMsg)),
+    });
+    paint();
+    updLocks();
+    return st.el;
+  }
 
   /* ============ 02 被评测的是谁：一条消息的全链路 ============ */
   function chainDemo(scope) {
@@ -585,6 +738,504 @@
         h('li', { html: '裁判用独立的模型；标准答案和被评回答的顺序随机；再加抽样人评。' }),
         h('li', { html: '最要紧的一条：<b>能用脚本确定判的，根本不交给裁判</b>。' })));
     upd(5);
+  }
+
+  /* ============ 07 四个场景，四种可视化打分 ============ */
+  function fourScenarios(scope) {
+    function devTab(el, sc) {
+      const d = diagram({ w: 920, h: 214 });
+      d.node('a1', { x: 112, y: 58, w: 176, h: 56, label: '公开集 ADE-bench', sub: '75 个真实数据工程任务', icon: '🌍', tone: 'blue' });
+      d.node('a2', { x: 454, y: 58, w: 238, h: 56, label: '实跑成表 · 逐行逐列比', sub: '查表存在 + 数据行完全一致', icon: '🗄️', tone: 'aqua' });
+      d.node('a3', { x: 800, y: 58, w: 176, h: 56, label: '59 / 75 = 78.6%', sub: '固定版本 · 设对照组', icon: '✅', tone: 'green' });
+      d.node('b1', { x: 112, y: 158, w: 176, h: 56, label: '域内集', sub: '110 题内部开发任务', icon: '🏢', tone: 'violet' });
+      d.node('b2', { x: 454, y: 158, w: 238, h: 56, label: '解析工具 AST + 结果比对', sub: '2/1/0 三档 · 7 个过程指标', icon: '🌳', tone: 'orange' });
+      d.node('b3', { x: 800, y: 158, w: 176, h: 56, label: '73 / 110 = 66.36%', sub: '测试成功率 ≠ Case 通过率', icon: '📊', tone: 'aqua' });
+      d.edge('ea1', 'a1', 'a2', { label: '交 SQL 文件', labelDy: 15 });
+      d.edge('ea2', 'a2', 'a3', { label: '双项全过', labelDy: 15 });
+      d.edge('eb1', 'b1', 'b2', { label: '方言归一', labelDy: 15 });
+      d.edge('eb2', 'b2', 'b3', { label: '≤5pp 校准', labelDy: 15 });
+      el.append(
+        h('div', { class: 'row', style: { marginBottom: '8px' } }, team(), chip('2026 Q3', 'gray', true)),
+        h('div', { class: 'eb-svg-box' }, d.svg),
+        h('div', { style: { marginTop: '12px' } }, bars(sc, { max: 100, items: [
+          { label: '公开集 ADE-bench', value: 78.6, display: '78.6%（59 / 75）', tone: 'blue' },
+          { label: '域内集', value: 66.36, display: '66.36%（73 / 110）', tone: 'violet' },
+        ] })),
+        h('div', { class: 'row', style: { marginTop: '10px' } },
+          chip('测试成功率与通过率拆开记', 'blue', true),
+          chip('机评人评差 ≤ 5pp', 'violet', true),
+          chip('缺评分直接算失败', 'red', true)));
+      loop(sc, async () => {
+        d.set(['a1', 'a2', 'a3', 'b1', 'b2', 'b3'], '');
+        d.send(sc, 'ea1', { tone: 'blue', dur: 520 });
+        await d.send(sc, 'eb1', { tone: 'violet', dur: 520 });
+        d.set(['a2', 'b2'], 'active');
+        d.send(sc, 'ea2', { tone: 'aqua', dur: 520 });
+        await d.send(sc, 'eb2', { tone: 'orange', dur: 520 });
+        d.set(['a3', 'b3'], 'good');
+        await sc.sleep(1000);
+      }, 260);
+    }
+
+    function opsTab(el, sc) {
+      const d = diagram({ w: 920, h: 204 });
+      d.node('s0', { x: 108, y: 102, w: 168, h: 64, label: '四维打分 (1–5)', sub: '根因/建议 · 准与全', icon: '🩺', tone: 'blue' });
+      d.node('s1', { x: 438, y: 54, w: 244, h: 50, label: '根因分 = 80%准 + 20%全', sub: '主结论错再全也救不回', icon: '🎯', tone: 'violet' });
+      d.node('s2', { x: 438, y: 152, w: 244, h: 50, label: '建议分 = 80%对 + 20%全', sub: '与根因分各自独立汇总', icon: '💊', tone: 'orange' });
+      d.node('s3', { x: 794, y: 102, w: 184, h: 64, label: '各自 ≥ 4 分才过', sub: '不做跨维度平均', icon: '🚦', tone: 'green' });
+      d.edge('e1', 's0', 's1', { fromOff: -12, label: '独立合成', labelDy: -14 });
+      d.edge('e2', 's0', 's2', { fromOff: 12, label: '独立合成', labelDy: 15 });
+      d.edge('e3', 's1', 's3', { toOff: -12, label: '根因准确率', labelDy: -14 });
+      d.edge('e4', 's2', 's3', { toOff: 12, label: '建议有效率', labelDy: 15 });
+      d.badge('s3', '严禁跨维平均', 'red');
+      el.append(
+        h('div', { class: 'row', style: { marginBottom: '8px' } }, team(), chip('2026 Q3', 'gray', true)),
+        h('div', { class: 'eb-svg-box' }, d.svg),
+        h('div', { style: { marginTop: '12px' } }, bars(sc, { max: 100, items: [
+          { label: '运维诊断准确率', value: 96.6, display: '96.6%', note: '换过题集与口径，且题偏容易（见第 11 节）', tone: 'warn' },
+        ] })),
+        h('div', { class: 'row', style: { marginTop: '10px' } },
+          chip('标准答案不进模型输入', 'yellow', true),
+          chip('技术失败留在分母里', 'red', true),
+          chip('第 06 节可亲手试打分', 'blue', true)));
+      loop(sc, async () => {
+        d.set(['s0', 's1', 's2', 's3'], '');
+        d.set('s0', 'active');
+        d.send(sc, 'e1', { tone: 'violet', dur: 500 });
+        await d.send(sc, 'e2', { tone: 'orange', dur: 500 });
+        d.set(['s1', 's2'], 'active');
+        d.send(sc, 'e3', { tone: 'violet', dur: 500 });
+        await d.send(sc, 'e4', { tone: 'orange', dur: 500 });
+        d.set('s3', 'good');
+        await sc.sleep(1000);
+      }, 260);
+    }
+
+    function searchTab(el, sc) {
+      const RANKS = [
+        { k: 1, lab: '🥇 排第 1 名', pct: 100, tone: 'good', txt: '首条即命中专家确认的标准表，拿到该题满分。' },
+        { k: 2, lab: '🥈 排第 2 名', pct: 67, tone: 'aqua', txt: '排在第 2 位：仍算命中，但按排位折损得分。' },
+        { k: 3, lab: '🥉 排第 3 名', pct: 33, tone: 'warn', txt: '勉强挤进 Top-3：得分大幅衰减，需查排序策略。' },
+        { k: 0, lab: '❌ 未进前 3', pct: 0, tone: 'bad', txt: '直接记 0 分，并标出错题归因：漏召回 / 知识未覆盖 / Agent 能力问题。' },
+      ];
+      let cur = 0;
+      const barWrap = h('div', { class: 'col' });
+      const msg = h('div', { class: 'eb-verdict' });
+      function paint() {
+        const r = RANKS[cur];
+        barWrap.textContent = '';
+        barWrap.appendChild(h('div', { class: 'eb-pbar tone-' + r.tone },
+          h('div', { class: 'eb-pbar-h' }, h('span', null, '排位折损示意（专家确认标答 · 三组方案同题对照）'), h('b', { class: 'mono' }, r.pct + '% 权重')),
+          h('div', { class: 'eb-pbar-t' }, h('i', { style: { width: Math.max(2, r.pct) + '%' } }))));
+        msg.className = 'eb-verdict ' + (r.tone === 'bad' ? 'bad' : r.tone === 'warn' ? 'warn' : 'good');
+        msg.textContent = r.txt;
+      }
+      el.append(
+        h('div', { class: 'row', style: { marginBottom: '8px' } }, team(), chip('12 题专家多轮精标 · 制作成本高', 'orange', true)),
+        h('div', { class: 'card col' },
+          h('div', { class: 'row' }, h('span', { class: 'eb-k' }, '点看推荐排名怎么扣分'),
+            seg({ options: RANKS.map((r, i) => ({ value: i, label: r.lab })), value: 0, onChange: (v) => { cur = v; paint(); } })),
+          barWrap, msg),
+        h('div', { style: { marginTop: '12px' } }, bars(sc, { max: 100, items: [
+          { label: '优化前基线得分', value: 45.42, display: '45.42', tone: 'gray' },
+          { label: '2026 Q3 团队得分', value: 62.32, display: '62.32（+16.9）', tone: 'good' },
+        ] })),
+        h('div', { class: 'row', style: { marginTop: '10px' } },
+          h('span', { class: 'eb-k' }, '5 类题型：'),
+          ['语义找表', '字段含义', '枚举说明', '指标解释', '跨表关联'].map((t) => chip(t, 'blue', true))),
+        h('div', { class: 'row', style: { marginTop: '6px' } },
+          h('span', { class: 'eb-k' }, '错题三归因：'),
+          ['漏召回', '知识没覆盖', 'Agent 能力问题'].map((t) => chip(t, 'orange', true))));
+      paint();
+    }
+
+    function qaTab(el, sc) {
+      const d = diagram({ w: 920, h: 204 });
+      d.node('q0', { x: 108, y: 102, w: 164, h: 62, label: '198 条标准题', sub: '通用问答全集', icon: '💬', tone: 'blue' });
+      d.node('q1', { x: 446, y: 54, w: 240, h: 50, label: '质量闸 · 五档 ≥ 75 分', sub: '统计达标问题占比', icon: '✅', tone: 'green' });
+      d.node('q2', { x: 446, y: 152, w: 240, h: 50, label: '成本闸 · Token/时延/单价', sub: '答对但贵一倍照样不过', icon: '💰', tone: 'orange' });
+      d.node('q3', { x: 794, y: 102, w: 184, h: 62, label: '质效双过才算好', sub: '87.63% · Token -35%', icon: '🏆', tone: 'aqua' });
+      d.edge('e1', 'q0', 'q1', { fromOff: -12, label: '五档评分', labelDy: -14 });
+      d.edge('e2', 'q0', 'q2', { fromOff: 12, label: '同步计量', labelDy: 15 });
+      d.edge('e3', 'q1', 'q3', { toOff: -12, label: '87.63%', labelDy: -14 });
+      d.edge('e4', 'q2', 'q3', { toOff: 12, label: '-35% Token', labelDy: 15 });
+      d.badge('q1', '87.63%', 'good');
+      d.badge('q2', 'Token -35%', 'orange');
+      el.append(
+        h('div', { class: 'row', style: { marginBottom: '8px' } }, team(), chip('2026 Q3', 'gray', true)),
+        h('div', { class: 'eb-svg-box' }, d.svg),
+        h('div', { style: { marginTop: '12px' } }, bars(sc, { max: 100, items: [
+          { label: '通用问答准确率', value: 87.63, display: '87.63%', note: '五档评分 ≥ 75 分为达标', tone: 'good' },
+          { label: '单轮 Token 消耗降幅', value: 35, display: '下降 35%', note: '质量稳住的同时压低成本', tone: 'aqua' },
+        ] })));
+      loop(sc, async () => {
+        d.set(['q0', 'q1', 'q2', 'q3'], '');
+        d.set('q0', 'active');
+        d.send(sc, 'e1', { tone: 'green', dur: 500 });
+        await d.send(sc, 'e2', { tone: 'orange', dur: 500 });
+        d.set(['q1', 'q2'], 'active');
+        d.send(sc, 'e3', { tone: 'green', dur: 500 });
+        await d.send(sc, 'e4', { tone: 'orange', dur: 500 });
+        d.set('q3', 'good');
+        await sc.sleep(1000);
+      }, 260);
+    }
+
+    return tabs(scope, [
+      { label: '🛠 数据开发', render: devTab },
+      { label: '🩺 智能运维', render: opsTab },
+      { label: '🔎 找数问数', render: searchTab },
+      { label: '💬 通用问答', render: qaTab },
+    ]);
+  }
+
+  /* ============ 09(a) 评分器三层路由互动漏斗 ============ */
+  function tierRouterDemo(el, sc) {
+    const CHECKS = [
+      { id: 0, lab: '路由 / 工具调用序列', tier: 't1', tone: 'green', why: '确定性最高：脚本直接核对事件流，0 延迟、0 漂移。' },
+      { id: 1, lab: 'SQL 方言与 AST 等价', tier: 't1', tone: 'green', why: '语法树归一化后直接比对，写法不同意思相同也能稳定判对。' },
+      { id: 2, lab: '执行结果集核对', tier: 't1', tone: 'green', why: '换结构 AST 认不出时实跑比结果，依然留在代码层不交给模型。' },
+      { id: 3, lab: '根因分析 / 建议好不好', tier: 't2', tone: 'violet', why: '开放语义代码判不了，才下放到模型裁判按冻结细则打分。' },
+      { id: 4, lab: '校验裁判打得准不准', tier: 't3', tone: 'magenta', why: '人工最准也最贵，只用在盲审标答、双评与抽样校准前两层。' },
+    ];
+    const d = diagram({ w: 920, h: 236 });
+    d.node('in', { x: 116, y: 118, w: 184, h: 64, label: '待评检查项', sub: '能往上放绝不往下放', icon: '📥', tone: 'blue' });
+    d.node('t1', { x: 632, y: 46, w: 344, h: 50, label: '① 代码 / AST 硬规则层', sub: '快 · 便宜 · 每次结果一模一样', icon: '⚡', tone: 'green' });
+    d.node('t2', { x: 632, y: 118, w: 344, h: 50, label: '② 模型裁判层（LLM-as-Judge）', sub: '读得懂开放语义 · 会看走眼必须校准', icon: '⚖️', tone: 'violet' });
+    d.node('t3', { x: 632, y: 190, w: 344, h: 50, label: '③ 人工专家层', sub: '最准最贵 · 只做抽检与校准', icon: '🧑', tone: 'magenta' });
+    d.edge('e_t1', 'in', 't1', { fromOff: -16, label: '优先硬判', labelDy: -13 });
+    d.edge('e_t2', 'in', 't2', { label: '开放语义', labelDy: 14 });
+    d.edge('e_t3', 'in', 't3', { fromOff: 16, label: '抽检校准', labelDy: 14 });
+
+    let run = null;
+    const msg = h('div', { class: 'eb-verdict good' });
+    function pick(idx) {
+      if (run) run.dispose();
+      const my = run = sc.child();
+      const c = CHECKS[idx];
+      d.reset();
+      d.label('in', c.lab, '自动分配到最高确定层');
+      ['t1', 't2', 't3'].forEach((t) => {
+        d.set(t, t === c.tier ? 'active' : 'dim');
+        d.set('e_' + t, t === c.tier ? 'active flow' : 'dim');
+        d.badge(t, t === c.tier ? '停在这一层' : '', c.tone);
+      });
+      msg.innerHTML = '<b>' + c.lab + '：</b>' + c.why;
+      (async () => {
+        d.set('in', 'hot');
+        await d.send(my, 'e_' + c.tier, { tone: c.tone, label: '路由', dur: 520 });
+        d.set(c.tier, 'good');
+      })();
+    }
+    el.append(
+      h('div', { class: 'row', style: { marginBottom: '10px' } },
+        h('span', { class: 'eb-k' }, '点一个检查项，看它停在哪层'),
+        seg({ options: CHECKS.map((c) => ({ value: c.id, label: c.lab })), value: 0, onChange: pick })),
+      h('div', { class: 'eb-svg-box' }, d.svg),
+      h('div', { style: { marginTop: '10px' } }, msg));
+    pick(0);
+  }
+
+  /* ============ 09(c) 三条统计纪律：故意违规试试看 ============ */
+  function disciplineLab(el) {
+    const RULES = [
+      { key: 'leak', lab: '🙈 违规①：把标准答案塞进模型输入' },
+      { key: 'drop', lab: '🧾 违规②：偷偷摘掉 2 道超时题' },
+      { key: 'mix', lab: '✂️ 违规③：不拆流程失败，全算模型答错' },
+    ];
+    const st = { leak: false, drop: false, mix: false };
+    const mBox = h('div', { class: 'grid c3' });
+    const dots = h('div', { class: 'eb-dots30' });
+    const msg = h('div', { class: 'eb-verdict' });
+    const btns = RULES.map((r) => {
+      const b = h('button', { type: 'button', class: 'eb-lock', onclick: () => { st[r.key] = !st[r.key]; paint(); } }, r.lab);
+      return b;
+    });
+    function paint() {
+      RULES.forEach((r, i) => {
+        btns[i].classList.toggle('viol', st[r.key]);
+        btns[i].textContent = (st[r.key] ? '🚨 已触发 · ' : '✅ 守住 · ') + r.lab.slice(2);
+      });
+      const pass = st.leak ? 29 : 24;
+      const fail = st.leak ? 1 : 4;
+      const tech = st.leak ? 0 : 2;
+      const denom = st.drop ? 30 - tech : 30;
+      const passRate = (pass / denom) * 100;
+      const runRate = st.drop ? 100 : ((30 - tech) / 30) * 100;
+      const badAny = st.leak || st.drop || st.mix;
+
+      mBox.textContent = '';
+      [
+        ['测试成功率（跑没跑完）', st.mix ? '未拆分' : runRate.toFixed(1) + '%', st.mix ? '环境挂混进了能力分' : (30 - tech) + ' / ' + denom + ' 正常跑完', st.mix ? 'warn' : 'blue'],
+        ['Case 通过率（答得对不对）', passRate.toFixed(1) + '%', pass + ' / ' + denom + (st.leak ? '（开卷作弊虚高！）' : st.drop ? '（少算 2 题虚高 +5.7pp！）' : '（真实口径）'), st.leak || st.drop ? 'bad' : 'good'],
+        ['数据可信度', badAny ? '已污染' : '可信', badAny ? '拿去汇报会误导发版决策' : '三条纪律全守住', badAny ? 'bad' : 'good'],
+      ].forEach(([l, v, n, tone]) => {
+        mBox.appendChild(h('div', { class: 'metric tone-' + tone }, h('div', { class: 'mv' }, v), h('div', { class: 'ml' }, l), h('div', { class: 'mn' }, n)));
+      });
+
+      dots.textContent = '';
+      for (let i = 0; i < pass; i++) dots.appendChild(h('i', { class: 'eb-d30 ok', title: '通过' }));
+      for (let i = 0; i < fail; i++) dots.appendChild(h('i', { class: 'eb-d30 no', title: '模型答错' }));
+      for (let i = 0; i < tech; i++) dots.appendChild(h('i', { class: 'eb-d30 ' + (st.drop ? 'gone' : st.mix ? 'no' : 'env'), title: st.drop ? '被偷偷摘掉' : st.mix ? '环境锅算模型错' : '技术失败留分母' }));
+
+      msg.className = 'eb-verdict ' + (badAny ? 'bad' : 'good');
+      msg.innerHTML = st.leak
+        ? '<b>开卷作弊：</b>标准答案进了模型输入，通过率假飙到 <b>' + passRate.toFixed(1) + '%</b>，彻底失去评测意义。'
+        : st.drop
+          ? '<b>偷改分母：</b>把 2 道超时题摘掉，通过率凭空从 <b>80.0%</b> 虚涨成 <b>85.7%</b>。技术失败必须带空结果留在分母里。'
+          : st.mix
+            ? '<b>归因混杂：</b>不拆「测试成功率」和「Case 通过率」，沙箱超时就会直接拉低模型分，研发白背环境锅。'
+            : '<b>三条纪律全守住（演示 30 题 = 24 过 + 4 错 + 2 超时）：</b>标准答案只进评分阶段、超时留分母、流程与能力分开记。点上方按钮试试「故意违规」会发生什么。';
+    }
+    el.append(
+      h('div', { class: 'row', style: { marginBottom: '12px' } }, btns),
+      mBox,
+      h('div', { class: 'card col', style: { marginTop: '12px' } },
+        h('div', { class: 'row' }, h('span', { class: 'eb-k' }, '30 题分母透视图'), h('span', { class: 'grow' }),
+          h('span', { class: 'small muted' }, '🟢 通过　🔴 错　⚪ 技术失败　⬜ 被摘掉')),
+        dots, msg));
+    paint();
+  }
+
+  /* ============ 10 提速 10 倍以上：30 题同台竞速 ============ */
+  function speedRaceLab(scope) {
+    const LEVERS = [
+      { k: 'tier', lab: '⚡ 评分分层（硬规则拦前）', factor: 2.2 },
+      { k: 'snap', lab: '📼 快照回放（不打下游）', factor: 2.4 },
+      { k: 'conc', lab: '🚀 独立沙箱并发跑', factor: 2.5 },
+      { k: 'clean', lab: '🧹 去无效重试与环境故障', factor: 1.5 },
+    ];
+    const on = { tier: true, snap: true, conc: true, clean: true };
+    let raceSc = null;
+
+    const leverRow = h('div', { class: 'row' });
+    const leverBtns = LEVERS.map((lv) => {
+      const b = h('button', { type: 'button', class: 'eb-lock on', onclick: () => { on[lv.k] = !on[lv.k]; updLevers(); runRace(); } });
+      leverRow.appendChild(b);
+      return b;
+    });
+
+    const slowDots = h('div', { class: 'eb-dots30' }), fastDots = h('div', { class: 'eb-dots30' });
+    const slowBar = h('i'), fastBar = h('i');
+    const slowTxt = h('b', { class: 'mono' }), fastTxt = h('b', { class: 'mono' });
+    const gainBadge = h('span');
+    const verdict = h('div', { class: 'eb-verdict' });
+
+    function calcSpeedup() {
+      let sp = 1;
+      LEVERS.forEach((lv) => { if (on[lv.k]) sp *= lv.factor; });
+      return sp;
+    }
+    function updLevers() {
+      LEVERS.forEach((lv, i) => {
+        leverBtns[i].classList.toggle('on', on[lv.k]);
+        leverBtns[i].textContent = (on[lv.k] ? '✓ ' : '✗ ') + lv.lab;
+      });
+      const sp = calcSpeedup();
+      const allOn = sp >= 10;
+      gainBadge.textContent = '';
+      gainBadge.appendChild(chip(allOn ? '综合提速 10× 以上' : '当前仅约 ' + sp.toFixed(1) + '×（未全开）', allOn ? 'good' : 'warn'));
+      const offNames = LEVERS.filter((lv) => !on[lv.k]).map((lv) => lv.lab.slice(2));
+      verdict.className = 'eb-verdict ' + (allOn ? 'good' : 'warn');
+      verdict.innerHTML = allOn
+        ? '<b>四项全开，30 题端到端提速 10 倍以上：</b>灰格是硬规则直接拦下、免送模型裁判的题。注意：<b>绝不缓存模型推理</b>，回放的只有外部工具返回值！'
+        : '<b>关掉了「' + offNames.join('、') + '」：</b>速度立刻掉到约 <b>' + sp.toFixed(1) + '×</b>，瓶颈重新卡在排队/等下游/等裁判。';
+    }
+
+    function runRace() {
+      if (raceSc) raceSc.dispose();
+      const sc = raceSc = scope.child();
+      const sp = calcSpeedup();
+      slowDots.textContent = ''; fastDots.textContent = '';
+      const sEls = [], fEls = [];
+      for (let i = 0; i < 30; i++) {
+        const s = h('i', { class: 'eb-d30 pend' }), f = h('i', { class: 'eb-d30 pend' });
+        slowDots.appendChild(s); fastDots.appendChild(f);
+        sEls.push(s); fEls.push(f);
+      }
+      slowBar.style.width = '0%'; fastBar.style.width = '0%';
+      slowTxt.textContent = '0 / 30 题 · 串行排队中';
+      fastTxt.textContent = '0 / 30 题 · 起跑';
+
+      // 优化前赛道：慢慢串行爬（示意）
+      (async () => {
+        for (let i = 0; i < 30; i++) {
+          await sc.sleep(170);
+          sEls[i].className = 'eb-d30 ' + (i % 11 === 10 ? 'env' : 'slow');
+          slowBar.style.width = (((i + 1) / 30) * 100).toFixed(0) + '%';
+          slowTxt.textContent = (i + 1) + ' / 30 题' + (i === 29 ? ' · 耗时 3–4 小时' : ' · 排队等下游/裁判');
+        }
+      })();
+
+      // 优化后赛道：并发按批次飞速跑完
+      (async () => {
+        const batch = on.conc ? 6 : 1;
+        const stepMs = Math.max(45, Math.round((170 * batch) / sp));
+        let done = 0;
+        while (done < 30) {
+          await sc.sleep(stepMs);
+          for (let j = 0; j < batch && done < 30; j++, done++) {
+            const skipJudge = on.tier && (done % 5 === 4);
+            fEls[done].className = 'eb-d30 ' + (skipJudge ? 'env' : 'ok');
+          }
+          fastBar.style.width = ((done / 30) * 100).toFixed(0) + '%';
+          fastTxt.textContent = done + ' / 30 题' + (done === 30 ? (sp >= 10 ? ' · 冲线！（提速 10×+）' : ' · 完成（约 ' + sp.toFixed(1) + '×）') : ' · 并发推进');
+        }
+      })();
+    }
+
+    const st = stage({
+      bar: [h('b', null, '30 题同台竞速（示意）'), gainBadge, h('span', { class: 'grow' }), btn('▶ 重新竞速', { kind: 'primary', sm: true, onClick: runRace })],
+      body: h('div', { class: 'col' },
+        h('div', { class: 'eb-k' }, '点开关测试每项优化贡献了多少速度：'),
+        leverRow,
+        h('div', { class: 'eb-race bad' },
+          h('div', { class: 'eb-pbar-h' }, h('span', null, '🐢 优化前（3–4 小时 · 串行直连下游 · 全送裁判）'), slowTxt),
+          h('div', { class: 'eb-pbar-t' }, slowBar),
+          slowDots),
+        h('div', { class: 'eb-race good' },
+          h('div', { class: 'eb-pbar-h' }, h('span', null, '🚀 优化后（按当前开关实时提速 · 灰格=硬规则拦下免裁判）'), fastTxt),
+          h('div', { class: 'eb-pbar-t' }, fastBar),
+          fastDots)),
+      foot: h('div', { class: 'col' },
+        verdict,
+        h('div', { class: 'grid c2 eb-top' },
+          h('div', { class: 'eb-mini-note' }, h('b', null, '⚠️ 口径如实说：'), '优化前 30 题 3–4 小时有记录；优化后绝对分钟数待补测（需拆环境/执行/评分三段取中位数），故只报「10 倍以上」。'),
+          h('div', { class: 'eb-mini-note on', html: '<b>🕳️ 千万别说错：</b>提速靠回放<b>外部工具返回值</b>，被测 Agent 每次推理都是真的——缓存模型回答会让回归彻底失效。' }))),
+    });
+    updLevers();
+    whenVisible(scope, st.el, () => runRace(), 0.2);
+    return st.el;
+  }
+
+  /* ============ 11 评测自己的缺点：7 块体检警示灯矩阵 ============ */
+  function weaknessRadar(scope) {
+    const ITEMS = [
+      { id: 0, icon: '🎈', name: '题太容易', tag: '区分度', tone: 'bad', what: '旧题集 291 条里 <b>241 条（82.82%）</b>答案就在报错原文里；换到 206 条后分数反而升到 <b>96.12%</b>——水位高不等于推理强。', fix: '全过的简单题降级为回归门禁题；能力集另补复杂因果推理难题。', bar: ['新题集（206 条）表面水位', 96.12, '96.12%（高分假象）', 'warn'] },
+      { id: 1, icon: '⚖️', name: '好 Case 偏多', tag: '样本偏斜', tone: 'warn', what: '大量来自人工打标的好 Case，很多历史坏 Case 找不到真实根因；个别引擎样本极少。', fix: '靠线上 Badcase 自动挖掘流水线持续补齐负样本与冷门引擎。' },
+      { id: 2, icon: '🧩', name: '覆盖有缺口', tag: '场景盲区', tone: 'warn', what: '前端页面类资源暂时没法做快照，性能诊断接不进来；找数题集仅 12 道，单题制作成本极高。', fix: '先补齐可回放的后端接口快照，高成本场景继续探索半自动造题。' },
+      { id: 3, icon: '📐', name: '口径版本多', tag: '易误读', tone: 'orange', what: '同一场景存在多版分数（换过题集、分母不同），跨版本直接比涨跌极易得出假结论。', fix: '先冻结统一口径表（第 03 节「锁五样」），再谈涨跌趋势。' },
+      { id: 4, icon: '✂️', name: '环境未全拆', tag: '归因混杂', tone: 'orange', what: '仅开发场景拆了「测试成功率」和「Case 通过率」，其他场景仍容易把环境挂算给模型。', fix: '把流程失败 vs 能力失败的双指标拆分推广到所有场景。' },
+      { id: 5, icon: '🕳️', name: '挖掘还不稳', tag: '数据链路', tone: 'red', what: 'Badcase 挖掘链路在第一周因上报/打标/规则误判直接不可用，召回与准确率尚无稳定基线。', fix: '继续修大数据批次失败并定期人工盲标校准挖掘规则。' },
+      { id: 6, icon: '🔍', name: '缺题集体检', tag: '元评估', tone: 'blue', what: '对题集本身的丰富度、多样性、区分度还没有成体系的量化体检标准。', fix: '对标下面第 12–15 节业界方案（真实任务聚类、能力/回归分层、难例自进化）。' },
+    ];
+    let cur = 0;
+    const tiles = h('div', { class: 'eb-wgrid' });
+    const detail = h('div', { class: 'card col' });
+    const tileBtns = ITEMS.map((it, i) => {
+      const b = h('button', { type: 'button', class: 'eb-wtile tone-' + it.tone, onclick: () => { cur = i; paint(); } },
+        h('span', { class: 'eb-wico' }, it.icon),
+        h('b', null, it.name),
+        h('small', null, it.tag));
+      tiles.appendChild(b);
+      return b;
+    });
+    function paint() {
+      tileBtns.forEach((b, i) => b.classList.toggle('on', i === cur));
+      const it = ITEMS[cur];
+      detail.textContent = '';
+      detail.append(h('div', { class: 'row' }, h('h4', { style: { margin: 0 } }, it.icon + ' ' + it.name), chip(it.tag, it.tone)));
+      if (it.bar) {
+        detail.append(h('div', { class: 'eb-pbar tone-' + it.bar[3] },
+          h('div', { class: 'eb-pbar-h' }, h('span', null, it.bar[0]), h('b', { class: 'mono' }, it.bar[2])),
+          h('div', { class: 'eb-pbar-t' }, h('i', { style: { width: it.bar[1] + '%' } }))));
+      }
+      detail.append(
+        h('div', { class: 'eb-pit-blk bad', html: '<b>具体表现：</b>' + it.what }),
+        h('div', { class: 'eb-pit-blk good', html: '<b>补齐打算：</b>' + it.fix }));
+    }
+    paint();
+    return h('div', { class: 'col' },
+      h('div', { class: 'row' }, team(), h('span', { class: 'small muted' }, '点任意一块警示灯看详情')),
+      bars(scope, { max: 291, items: [
+        { label: '运维题集（旧版）总题数', value: 291, display: '291 条', tone: 'gray' },
+        { label: '其中答案就在报错原文里', value: 241, display: '241 条（82.82%）', note: '更像「找答案」，不像「推理」', tone: 'warn' },
+      ] }),
+      h('div', { class: 'grid c2 eb-top', style: { marginTop: '4px' } }, tiles, detail),
+      h('div', { class: 'eb-mini-note row' },
+        h('b', null, '⚡ 稳定性 4 类长尾：'),
+        ['Gateway 太重', '沙箱冷启与容量', '并发交接', '模型依赖'].map((t) => chip(t, 'gray', true)),
+        h('span', { class: 'small muted' }, '→ 必须拆分流程失败与能力问题')));
+  }
+
+  /* ============ 17 面试 15 秒卡点演练 + 避坑翻牌 ============ */
+  function pitchCoach(scope) {
+    function rhythmTab(el, sc) {
+      const BEATS = [
+        { t: '0–3s', k: '结论 + 关键数', tone: 'orange', say: '「平台 Agent 的评测底座是我从 0 到 1 搭的，沉淀了 <b>43 例</b>自动化准出 Case。」' },
+        { t: '3–7s', k: '数据怎么来', tone: 'blue', say: '「题来自域内 Case、线上 Badcase 和用户反馈，治理成能反复考的固定题。」' },
+        { t: '7–11s', k: '先硬后软流水线', tone: 'violet', say: '「SQL 和代码解析成 AST 比语义，开放问题才交模型裁判，人工复核做校准。」' },
+        { t: '11–15s', k: '架构与提速', tone: 'good', say: '「整条流水线是输入→模型→解析→评分→人工复核，单轮评测效率提升 <b>10 倍以上</b>。」' },
+      ];
+      let playSc = null;
+      const bar = h('i');
+      const timerTxt = h('b', { class: 'mono' }, '0.0s / 15s');
+      const cardEls = BEATS.map((b) => h('div', { class: 'card eb-beat tone-' + b.tone },
+        h('div', { class: 'row' }, chip(b.t, b.tone), h('b', null, b.k)),
+        h('div', { class: 'eb-info', style: { marginTop: '6px' }, html: b.say })));
+
+      function play() {
+        if (playSc) playSc.dispose();
+        const my = playSc = sc.child();
+        cardEls.forEach((c) => c.classList.remove('on', 'done'));
+        tween(my, {
+          from: 0, to: 15, dur: 15000, ease: 'linear',
+          step(v) {
+            bar.style.width = ((v / 15) * 100).toFixed(1) + '%';
+            timerTxt.textContent = v.toFixed(1) + 's / 15s';
+            const idx = v < 3 ? 0 : v < 7 ? 1 : v < 11 ? 2 : 3;
+            cardEls.forEach((c, i) => { c.classList.toggle('on', i === idx); c.classList.toggle('done', i < idx); });
+          },
+        });
+      }
+      el.append(
+        h('div', { class: 'row', style: { marginBottom: '10px' } },
+          btn('▶ 15 秒节奏卡点演练', { kind: 'primary', sm: true, onClick: play }),
+          h('div', { class: 'eb-pbar-t grow' }, bar),
+          timerTxt),
+        h('div', { class: 'grid c2' }, cardEls));
+    }
+
+    function benchTab(el) {
+      el.append(cards([
+        { icon: '🧭', title: '① 方法论对标', tone: 'blue', html: '我们「先硬后软 + 快照回放 + 满分降级回归 + 线上回流」，与 <b>Anthropic</b>（Outcome 评测）、<b>DoorDash</b>（模拟器+二元断言）、<b>Intercom</b>（线上闭环）是一条主线。' },
+        { icon: '📐', title: '② 科学校准进阶', tone: 'violet', html: '在机评人评差 ≤ 5pp 之上，把裁判当分类器拆看 <b>TPR/TNR + Cohen\'s κ</b>，用 <b>Rogan-Gladen</b> 纠偏，生产侧补 <code>pass^k</code> 与 <b>Per-Sample 缓存</b>止抖。' },
+        { icon: '🛡️', title: '③ 防作弊防越界', tone: 'orange', html: '面向高自主 Coding/工具 Agent，补齐 <b>SplitBench 沙箱特权分离</b>、<code>MUST</code>/<code>SHOULD</code> 分级门禁，以及 <b>Spotify</b> 式独立 Diff 安全否决层。' },
+      ]));
+    }
+
+    function flipTab(el) {
+      const PITS = [
+        { bad: '「我搭了 611 条评测集，诊断准确率 96.6%」', ok: '先明说「611 条和 96.6% 是<b>团队口径</b>，我个人 0→1 负责的是 <b>43 例</b>准出 Case 与评分落地」，诚实反而极加分。' },
+        { bad: '「单轮评测提速了 10 倍以上」（说不出前后耗时）', ok: '面试官会当场心算：报出优化前 <b>30 题 3–4 小时</b>，并说明要把优化后拆成<b>环境 / 执行 / 评分</b>三段实测中位数。' },
+        { bad: '「我们加了缓存，所以模型不用再推理，快了 10 倍」', ok: '明确纠正：回放的只有<b>外部工具快照</b>，被测 Agent 每次都是真实推理；缓存模型回答会让回归彻底失效。' },
+      ];
+      const grid = h('div', { class: 'grid c3' });
+      PITS.forEach((p, idx) => {
+        let flipped = false;
+        const body = h('div', { class: 'eb-info' });
+        const tag = h('span');
+        const c = h('button', { type: 'button', class: 'card eb-flip bad', onclick: () => { flipped = !flipped; paint(); } },
+          h('div', { class: 'row' }, tag, h('span', { class: 'grow' }), h('span', { class: 'small muted' }, '点卡片翻面 ↻')),
+          body);
+        function paint() {
+          c.classList.toggle('bad', !flipped);
+          c.classList.toggle('good', flipped);
+          tag.textContent = '';
+          tag.appendChild(chip(flipped ? '✅ 正确说法 #' + (idx + 1) : '❌ 别这么说 #' + (idx + 1), flipped ? 'good' : 'bad'));
+          body.innerHTML = flipped ? p.ok : '<b>' + p.bad + '</b>';
+        }
+        paint();
+        grid.appendChild(c);
+      });
+      el.append(h('p', { class: 'small muted', style: { marginBottom: '10px' } }, '点下面三张红牌，翻面看面试官最认可的稳妥答法：'), grid);
+    }
+
+    return tabs(scope, [
+      { label: '🎤 15 秒卡点演练', render: rhythmTab },
+      { label: '🌍 追问「业界怎么做的」', render: benchTab },
+      { label: '🕳️ 三个必避话术坑（点翻牌）', render: flipTab },
+    ]);
   }
 
   /* ============ 12 业界全景：动画剧场看各家怎么测 Agent ============ */
@@ -1777,6 +2428,40 @@
 .m-evalbase .eb-pit-blk { padding: 8px 10px; border-radius: var(--radius-sm); background: var(--surface-2); border-left: 3px solid var(--border-strong); font-size: 13.5px; color: var(--text-2); }
 .m-evalbase .eb-pit-blk.bad { border-left-color: var(--bad); background: color-mix(in srgb, var(--bad) 6%, var(--surface)); }
 .m-evalbase .eb-pit-blk.good { border-left-color: var(--good); background: color-mix(in srgb, var(--good) 6%, var(--surface)); }
+.m-evalbase .eb-lock-box { padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface); border: 1px solid var(--border); }
+.m-evalbase .eb-lock { appearance: none; font-family: inherit; font-size: 12.5px; font-weight: 650; padding: 5px 11px; border-radius: 999px; cursor: pointer; border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--text-2); transition: all 0.15s; }
+.m-evalbase .eb-lock.on { background: color-mix(in srgb, var(--good) 14%, var(--surface)); border-color: color-mix(in srgb, var(--good) 55%, var(--surface)); color: var(--eb-ink-good); }
+.m-evalbase .eb-lock.viol { background: color-mix(in srgb, var(--bad) 14%, var(--surface)); border-color: color-mix(in srgb, var(--bad) 55%, var(--surface)); color: var(--eb-ink-bad); }
+.m-evalbase .eb-dots30 { display: grid; grid-template-columns: repeat(15, minmax(0, 1fr)); gap: 5px; }
+.m-evalbase .eb-d30 { display: block; height: 14px; border-radius: 4px; transition: background 0.2s, opacity 0.2s; }
+.m-evalbase .eb-d30.pend { background: var(--surface-3); }
+.m-evalbase .eb-d30.ok { background: var(--good); }
+.m-evalbase .eb-d30.no { background: var(--bad); }
+.m-evalbase .eb-d30.slow { background: var(--c-orange); }
+.m-evalbase .eb-d30.env { background: var(--c-gray); opacity: 0.72; }
+.m-evalbase .eb-d30.gone { background: transparent; border: 1.5px dashed var(--bad); }
+.m-evalbase .eb-race { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface-2); }
+.m-evalbase .eb-race.bad .eb-pbar-t i { background: var(--c-orange); }
+.m-evalbase .eb-race.good .eb-pbar-t i { background: var(--good); }
+.m-evalbase .eb-gate3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+.m-evalbase .eb-gate3 .eb-gstep { padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--tone, var(--c-blue)); font-size: 13px; color: var(--text-2); }
+.m-evalbase .eb-gate3 .eb-gstep b { display: block; color: var(--text); margin-bottom: 2px; }
+.m-evalbase .eb-wgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.m-evalbase .eb-wtile { appearance: none; font-family: inherit; text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--tone, var(--c-gray)); color: var(--text); transition: all 0.15s; }
+.m-evalbase .eb-wtile:hover { background: var(--surface-2); }
+.m-evalbase .eb-wtile.on { background: color-mix(in srgb, var(--tone, var(--c-blue)) 12%, var(--surface)); border-color: var(--tone, var(--c-blue)); box-shadow: var(--shadow-sm); }
+.m-evalbase .eb-wtile small { font-size: 11.5px; color: var(--text-3); }
+.m-evalbase .eb-wico { font-size: 16px; }
+.m-evalbase .eb-beat { border-left: 3px solid var(--border-strong); transition: all 0.2s; opacity: 0.72; }
+.m-evalbase .eb-beat.on { opacity: 1; border-left-color: var(--tone, var(--c-orange)); background: color-mix(in srgb, var(--tone, var(--c-orange)) 9%, var(--surface)); transform: translateY(-2px); }
+.m-evalbase .eb-beat.done { opacity: 0.92; border-left-color: var(--good); }
+.m-evalbase .eb-flip { appearance: none; font-family: inherit; text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 10px; transition: all 0.2s; }
+.m-evalbase .eb-flip.bad { border-top: 3px solid var(--bad); background: color-mix(in srgb, var(--bad) 5%, var(--surface)); }
+.m-evalbase .eb-flip.good { border-top: 3px solid var(--good); background: color-mix(in srgb, var(--good) 7%, var(--surface)); }
+@media (max-width: 720px) {
+  .m-evalbase .eb-gate3 { grid-template-columns: minmax(0, 1fr); }
+  .m-evalbase .eb-dots30 { grid-template-columns: repeat(10, minmax(0, 1fr)); }
+}
 .m-evalbase .bar-row .bt { flex-wrap: wrap; height: auto; min-height: 22px; row-gap: 2px; }
 .m-evalbase .bar-row .bf { flex: none; }
 .m-evalbase .bar-row .bn { white-space: normal; }
@@ -1795,146 +2480,63 @@
 `,
     render(body, scope) {
       body.append(
-        section('先用一句人话讲清楚',
-          callout('analogy', '打个比方：给一个每次答法都不一样的学生阅卷', '同一道应用题，这个学生今天这样列式，明天那样列式，答案都对。阅卷老师不能拿着标准答案一个字一个字地对。靠谱的做法是：<b>题库固定</b>；计算题看列的式子是不是一个意思；作文题由老师按评分细则打分；教研组再抽查老师打得准不准。<br>这里：学生 = Agent，题库 = 评测集，看式子是不是一个意思 = AST 语义比对，按细则打分的老师 = 模型裁判，教研组抽查 = 人工复核。'),
-          metrics([
-            { v: '43', u: '例', l: '自动化准出 Case', n: '个人 0→1 搭建；题来自域内 Case、线上 Badcase、用户反馈', tone: 'orange' },
-            { v: '10', u: '倍以上', l: '单轮评测效率提升', n: '口径：跑完一轮评测的端到端耗时，同一批题、同一套环境', tone: 'aqua' },
-            { v: '≤5', u: 'pp', l: '机评和人评允许的差距', n: '开发场景的校准标准，超了就要回头校准裁判（团队口径）', tone: 'violet' },
-            { v: '611+', u: '条', l: '后来扩成的团队评测集', n: '团队口径，本人参与评测数据治理与评分落地', tone: 'gray' },
-          ])),
+        section('先用一句人话讲清楚', { hint: '切换「阅卷类比 ↔ 评测底座」看映射动画' },
+          analogyStage(scope),
+          h('div', { style: { marginTop: '14px' } }, metrics([
+            { v: '43', u: '例', l: '自动化准出 Case', n: '个人 0→1 搭建；来自域内 Case、线上 Badcase、用户反馈', tone: 'orange' },
+            { v: '10', u: '倍以上', l: '单轮评测效率提升', n: '口径：同批题、同环境端到端耗时', tone: 'aqua' },
+            { v: '≤5', u: 'pp', l: '机评人评允许差距', n: '开发场景校准红线（团队口径）', tone: 'violet' },
+            { v: '611+', u: '条', l: '团队扩充评测集', n: '团队口径，本人参与数据治理与评分落地', tone: 'gray' },
+          ]))),
 
         section('先认识被评测的对象：一条消息从页面到模型', { hint: '点节点，或点「发一条消息」' },
-          h('p', { html: '被评测的是 <b>平台 Agent</b>：数据开发平台里的 Agent。用户用对话就能找表、建 SQL 任务、排查任务为什么失败。它原本是开发、运维、找数三个各管一摊的 Agent，后来收口成统一入口的 <b>平台 Agent</b>，能力也从「能问答」长到了「能诊断、能建任务、能巡检、能出报告」。' }),
-          h('p', { html: '外面看是「发了一条消息」，里面其实走了很长一条路。先把这条路看明白，才知道评测到底在测哪一段。<b>切到「评测的时候」</b>，看哪些环节和线上一样、哪一个被换掉了。' }),
+          h('p', { html: '被评测的是 <b>平台 Agent</b>（数据平台统一入口 <b>平台 Agent</b>，覆盖找表、建 SQL、运维诊断、巡检）。点下方切到<b>「评测的时候」</b>，一眼看清哪一环被换成了快照。' }),
           chainDemo(scope)),
 
-        section('评测到底要回答什么：三个问题', { hint: '一个问题对应一层评测' },
-          h('p', { html: '做评测不是为了出一个好看的分数，而是要帮团队回答三个很实际的问题。' }),
-          cards([
-            { icon: '🧭', title: '① 哪些场景值得持续投入？', html: '看<b>真实流量回流</b>：线上用户真正在问什么、哪里答得差。它反映的是线上的泛化情况。', tone: 'blue' },
-            { icon: '⚔️', title: '② 新方案真的比 baseline 好吗？', html: '看<b>分场景 benchmark</b>：同一批题、同一套评分，新旧方案放在一起比，证明效果上限。', tone: 'violet' },
-            { icon: '🚧', title: '③ 发版怎么防止效果回退？', html: '看<b>离线固定集</b>：一批冻结的题，发版前必跑，低于达标线就不让发。这叫「准出」，43 例 Case 干的就是这件事。', tone: 'orange' },
-          ]),
-          callout('idea', '一条硬规矩：先锁五样，再开工', '每个场景都要提前锁定 <b>评测集、主指标、baseline、达标线、发布形式</b>。少一样，这个场景的评测就不算完成。先定规则再看分数，才不会出现「分数出来了再去找一个好看的口径」。')),
+        section('评测到底要回答什么：三个问题 + 先锁五样', { hint: '点问题看对应评测层，点锁测试漏锁后果' },
+          threeQStage(scope)),
 
         section('核心动画：一道题怎么走完评测流水线', { hint: '点「下一步」，或直接点步骤' },
-          h('p', { html: '流水线一共五段：<b>输入 → 模型 → 解析 → 评分 → 人工复核</b>，在评测平台上编排。评分这一段又分「先硬后软」两步，所以下面拆成七步来看。' }),
+          h('p', { html: '在评测平台编排的 5 段流水线（<b>输入 → 模型 → 解析 → 评分 → 人工复核</b>），按「先硬后软」拆成 7 步动画：' }),
           pipeline(scope)),
 
         section('动手试试：同一个意思的 SQL，怎么判才公平', { hint: '七条候选，先猜再揭晓' },
-          h('p', { html: 'Agent 写出来的 SQL，几乎不可能和标准答案一个字不差。下面是同一道题的七条候选写法，有的对、有的错。<b>先猜</b>它该不该算对，再看三个评分器各自怎么判。<b>AST</b>（抽象语法树）就是把一条 SQL 拆成「查哪些列、从哪张表、按什么条件」的树形结构。' }),
+          h('p', { html: 'Agent 写的 SQL 几乎不可能一字不差。<b>先猜</b>对错，再看字符串 / <b>AST 语法树</b> / 执行结果三个评分器谁被骗了：' }),
           sqlLab(),
-          callout('info', '项目里是怎么落的', 'SQL 和代码用内部解析工具解析成 AST 做语义比对，方言等价算对；能执行的再比结果集。业界对应的做法：开源的 sqlglot 一类工具做 AST 归一，Spider / BIRD 这类 text-to-SQL 评测比执行结果，「换几组数据再比」叫 test-suite accuracy。')),
+          h('div', { class: 'row', style: { marginTop: '10px' } },
+            chip('项目落地：解析工具 AST 归一 + 结果集比对', 'blue', true),
+            chip('业界对应：sqlglot · Spider/BIRD · test-suite accuracy', 'gray', true))),
 
         section('动手试试：你来当评分器', { hint: '拖四个滑块打分，再和机评比' },
-          h('p', { html: 'SQL 有标准答案可以比。但「这次故障诊断得对不对」没法用代码判，只能按评分细则打分。下面是运维诊断场景的真实规则：<b>根因准确性、根因完整性、建议正确性、建议完整性</b>四个维度各 1–5 分；根因和建议<b>各自合成</b>（准确性占 80%，完整性占 20%），<b>各自 ≥ 4 分才算过</b>，不做跨维度平均。两个回答都试一下。' }),
+          h('p', { html: '运维诊断真实规则：根因与建议<b>各自按 80% 准确 + 20% 完整合成</b>，各自 <b>≥ 4 分才过</b>，不做跨维度平均。两个回答都试试：' }),
           graderSim()),
 
-        section('四个场景，四种打分办法', { hint: '点标签切换' },
-          h('p', { html: '底座搭好后，团队把它扩到了四个场景。场景不同，「做对了」的定义不同，打分办法也不同。这一节的分数都是团队的。' }),
-          tabs(scope, [
-            {
-              label: '🛠 数据开发', render(el) {
-                const devTbl = table(['题集', '怎么判', '通过口径', '关键控制'], [
-                  ['公开集 ADE-bench<br><span class="muted small">75 个真实数据工程任务</span>', 'Agent 交付 SQL 文件；评测程序先把它跑成一张表，再做两项检查：<b>表存不存在</b>、<b>逐行逐列和参考答案一致</b>。两项都过才算过', '按题通过率', '固定版本、固定设置；有对照组'],
-                  ['域内集<br><span class="muted small">110 题</span>', '解析工具把生成的 SQL 和标准答案解析成 AST 做语义比对，方言等价算对；能执行的再比结果集。<b>2 / 1 / 0 三档</b>，另有 7 个过程指标', '「测试成功率」和「Case 通过率」分开统计', '机评人评差 ≤ 5pp；没有评分就算失败'],
-                ]);
-                devTbl.classList.add('eb-dev');
-                el.append(h('p', null, team()),
-                  scrollX(devTbl),
-                  h('p', { class: 'small muted', style: { marginTop: '10px' }, html: '2026 Q3 团队口径：ADE 59 / 75（78.6%），域内 73 / 110（66.36%）。' }));
-              },
-            },
-            {
-              label: '🩺 智能运维', render(el) {
-                el.append(h('p', null, team()),
-                  h('ul', null,
-                    h('li', { html: '<b>怎么判：</b>根因准确性 / 完整性、建议正确性 / 完整性四维，各 1–5 分。根因和建议各自合成：准确性 80% + 完整性 20%，不做跨维度平均。上一节你亲手打的就是这套。' }),
-                    h('li', { html: '<b>通过口径：</b>单题 ≥ 4 分通过；「根因准确率」和「建议有效率」分别按全量 Case 汇总。' }),
-                    h('li', { html: '<b>关键控制：</b>标准答案不进模型输入；技术失败保留在分母里。' })),
-                  h('p', { class: 'small muted', html: '2026 Q3 团队口径：运维诊断准确率 96.6%。这个数有好几个版本（换过题集、换过口径），而且题目偏容易，最后一节会讲。' }));
-              },
-            },
-            {
-              label: '🔎 找数问数', render(el) {
-                el.append(h('p', null, team()),
-                  h('ul', null,
-                    h('li', { html: '<b>题型：</b>5 类：按业务语义找表、字段含义、枚举说明、指标解释、跨表关联。' }),
-                    h('li', { html: '<b>怎么判：</b>专家确认标准答案；推荐结果看前 3 名，排得越靠后得分越低；三组方案放一起对照。按题得分汇总。' }),
-                    h('li', { html: '<b>关键控制：</b>同一数据版本、同一评分规则；每道错题记下是漏召回、知识没覆盖，还是 Agent 能力问题。' })),
-                  h('p', { class: 'small muted', html: '2026 Q3 团队口径：找数问数得分 45.42 → 62.32。题集目前只有 12 题，单题要多轮校验、专家确认，制作成本高。' }));
-              },
-            },
-            {
-              label: '💬 通用问答', render(el) {
-                el.append(h('p', null, team()),
-                  h('ul', null,
-                    h('li', { html: '<b>题集：</b>198 条标准题。' }),
-                    h('li', { html: '<b>怎么判：</b>五档评分，75 分以上记为达标，看达标问题的占比。' }),
-                    h('li', { html: '<b>关键控制：</b>不只看答得对不对，同时看 token、时延、单价。答对了但贵一倍，也不算好。' })),
-                  h('p', { class: 'small muted', html: '2026 Q3 团队口径：通用问答准确率 87.63%，token 下降 35%。' }));
-              },
-            },
-          ])),
+        section('四个场景，四种打分办法', { hint: '切标签看各场景打分动画与指标条' },
+          fourScenarios(scope)),
 
         section('题从哪来：三个来源，加一条线上回流的闭环', { hint: '两个都是会动的' },
           tabs(scope, [
             { label: '📥 三个来源 → 治理 → 43 例', render: srcFunnel },
             { label: '🔁 线上 Badcase 自动回流', render: badLoop },
           ]),
-          callout('idea', '一道回流的题，怎么证明它有用', '在<b>修复前</b>的版本上必须挂，而且挂的原因和线上现象一致；<b>修复后</b>必须过。两次都留下证据，才允许入库。题也会「毕业」：连续全过的题降级成回归题；题意不清、答案有争议的坏题直接删。')),
+          h('div', { class: 'eb-gate3' },
+            h('div', { class: 'eb-gstep tone-bad' }, h('b', null, '① 修前必挂 ❌'), '旧版上必须复现失败，且挂因与线上现象一致'),
+            h('div', { class: 'eb-gstep tone-good' }, h('b', null, '② 修后必过 ✅'), '新版上验证通过并留下双证据，才准入库'),
+            h('div', { class: 'eb-gstep tone-aqua' }, h('b', null, '③ 题库代谢 ♻️'), '连续全过降级为回归题；题意有争议直接删'))),
 
-        section('几个关键设计，为什么是这样', { hint: '第二个和第四个可以动手' },
+        section('几个关键设计，为什么是这样', { hint: '四个标签全都可以动手点' },
           tabs(scope, [
-            {
-              label: '⚖️ 评分器分三层', render(el) {
-                el.append(
-                  h('p', { html: '普通软件测试靠断言：结果等于预期就过。Agent 的输出每次都不一样，这招不灵了。所以评分器按「确定程度」分三层，<b>能往上放的绝不往下放</b>。' }),
-                  scrollX(table(['评分器', '判什么', '这个项目里的例子', '特点'], [
-                    ['<b>① 代码</b>', '有确定答案的', '路由对不对、工具调用序列、SQL 能不能解析、AST 是否等价、执行结果', '快、便宜，每次结果都一样'],
-                    ['<b>② 模型裁判</b>', '开放语义', '根因分析对不对、建议有没有用', '读得懂人话，但会看走眼，必须校准'],
-                    ['<b>③ 人</b>', '校准前两层', '抽样复核、双评、确认标准答案', '最准也最贵，只用在刀刃上'],
-                  ])));
-              },
-            },
+            { label: '⚖️ 评分器分三层', render: tierRouterDemo },
             { label: '📼 外部工具为什么走快照', render: snapSim },
-            {
-              label: '🧮 三条统计纪律', render(el) {
-                el.append(cards([
-                  { icon: '🙈', title: '标准答案不进模型输入', html: '标准答案只在评分阶段才接进来。被测的 Agent 全程看不到它，否则就成了开卷考试，分数没有意义。', tone: 'yellow' },
-                  { icon: '🧾', title: '技术失败不摘出分母', html: '超时、报错的题带着空结果走完聚合，照样算一道题。环境问题可以单独归类、自动重跑，但不能从分母里悄悄消失。', tone: 'red' },
-                  { icon: '✂️', title: '流程问题和能力问题分开记', html: '开发场景把「测试成功率」（题有没有顺利跑完）和「Case 通过率」（跑完的答得对不对）拆成两个数，免得把环境的锅算到模型头上。', tone: 'blue' },
-                ]));
-              },
-            },
+            { label: '🧮 三条统计纪律', render: disciplineLab },
             { label: '🎯 模型裁判自己准不准', render: judgeCalib },
           ])),
 
-        section('怎么把一轮评测提速 10 倍以上',
-          beforeAfter({
-            before: { title: '一轮很慢', html: '<ul><li>30 条用例跑一轮要 <b>3 到 4 个小时</b></li><li>一题一题排队跑</li><li>每次工具调用都真实打到下游</li><li>能用脚本判的检查，也在等模型裁判</li><li>沙箱起不来、反复重试，时间耗在环境上</li></ul>' },
-            after: { title: '单轮效率提升 10 倍以上', html: '<ul><li><b>评分分层：</b>路由、工具调用、AST 等价全改脚本判；硬规则没过的题不再送裁判</li><li><b>录制回放：</b>外部调用按指纹返回快照，不打下游</li><li><b>并发执行：</b>每题独立会话、独立沙箱，互不依赖；并发数按模型限流和沙箱配额定，被限流就退避重试</li><li><b>去掉无效耗时：</b>修掉反复重试、沙箱启动失败；环境失败单独归类</li></ul>' },
-          }),
-          callout('warn', '关于「10 倍」这个数', '优化前的绝对值有记录：30 条用例一轮 3 到 4 小时。优化后一轮具体是多少分钟，手头资料里还是待填项，所以这一页只写「10 倍以上」，不替它编一个数。要把话说实，得拆成<b>环境准备、Agent 执行、评分</b>三段各报前后耗时，同一批题跑几轮取中位数。'),
-          callout('pit', '一个容易说错的地方', '提速不是靠「把模型的回答缓存起来」。被测 Agent 每次都是真实推理，回放的只是<b>外部工具的返回值</b>。如果连推理都缓存了，回归就没有意义了：你测到的永远是上一次的答案。')),
+        section('怎么把一轮评测提速 10 倍以上', { hint: '开关 4 项优化，同台竞速看速度变化' },
+          speedRaceLab(scope)),
 
-        section('评测自己的缺点：如实讲', { hint: '这一节的数都是团队口径' },
-          h('p', { html: '一套评测最危险的状态，是分数很高、大家很放心，但其实题太简单。下面这些是团队复盘里自己列出来的短板。 ' }, team()),
-          bars(scope, { max: 291, items: [
-            { label: '运维题集（旧版）总题数', value: 291, display: '291 条', tone: 'gray' },
-            { label: '其中答案就在报错原文里', value: 241, display: '241 条（82.82%）', note: '更像「找答案」，不像「推理」', tone: 'warn' },
-          ] }),
-          h('div', { style: { marginTop: '14px' } }, scrollX(h('div', { class: 'eb-weak' }, table(['短板', '具体表现', '打算怎么补'], [
-            ['题太容易，区分度不够', '大部分题能从报错原文或工具结果里直接找到答案，证明不了复杂的因果推理。题集从 291 条换到 206 条后，分数反而升到 96.12%：水位高不等于能力强', '全过的题降级成回归题；能力集另补难题'],
-            ['好 case 多，坏 case 少', '题集大量来自人工打标的好 case，很多坏 case 已经找不到真实原因；个别引擎的打标样本少', '靠线上 Badcase 自动挖掘持续补'],
-            ['覆盖有硬缺口', '有些前端页面类的资源暂时没法做快照，性能诊断的评测接不进来；找数题集只有十几道，每类约 3 道', '题的制作成本高，还没有好办法'],
-            ['口径多，容易误读', '同一个场景有好几个版本的分数（题集换过、分母不同）。不同版本的分数不能直接比', '先把口径表定死，再谈涨跌'],
-            ['流程失败和能力问题没完全分开', '开发场景已经拆成两个数，其他场景仍容易把环境失败算进模型能力', '把拆分推广到其他场景'],
-            ['Badcase 挖掘还不稳', '上报、打标、规则误判都出过问题，第一周数据直接不可用；召回和准确率还没有稳定基线', '继续校准'],
-            ['缺少对题集本身的评估', '丰富度、多样性、区分度没有成体系的标准', '还在调研业界方案'],
-          ])))),
-          callout('info', '除了评测本身，还有稳定性的长尾', '评测要在真实链路上跑，链路不稳，评测也跟着抖。团队复盘里反复出现的是四类：Gateway 太重、沙箱冷启动与容量、并发交接、模型依赖。所以前面才强调「流程失败」和「能力问题」要分开记。')),
+        section('评测自己的缺点：如实讲', { hint: '点 7 块体检警示灯看短板与补齐计划' },
+          weaknessRadar(scope)),
 
         section('业界全景动画剧场：一线公司怎么测 Agent', { hint: '切阵营、点公司，直接看流程动起来' },
           h('p', { html: '行业共识已转向<b>「私有业务集 + 隔离沙箱/仿真 + 校准裁判 + 线上闭环」</b>。下面按四个阵营点选各家公司，用实时动画看清每家的招牌打法和关键战绩。' }),
@@ -1979,10 +2581,8 @@
             { t: '放弃自动化单测，全部退回人工逐行审查', why: '全人工无法支撑高频迭代；正确做法是瑞士奶酪多层防线，把人工留给高风险抽检与裁判校准。' },
           ] })),
 
-        section('面试时 15 秒怎么说',
-          callout('say', '开口先给结论和数', '「平台 Agent 的评测底座是我从 0 到 1 搭的，沉淀了 <b>43 例</b>自动化准出 Case。题来自域内 Case、线上 Badcase 和用户反馈。评分先硬后软：SQL 和代码解析成 AST 比语义，开放问题才交给模型裁判，人工复核做校准。整条流水线是输入、模型、解析、评分、人工复核，单轮评测效率提升 <b>10 倍以上</b>。」'),
-          callout('idea', '追问「业界怎么做的、怎么对标」时的三句加分答法', '<b>① 方法论对标：</b>我们「先硬后软 + 快照回放 + 满分题降级回归 + 线上回流」和 Anthropic 的 Outcome 评测、DoorDash 的模拟器 + 原子化二元断言、Intercom 的线上回流是同一条主线。<br><b>② 科学校准进阶：</b>除了机评人评差 ≤ 5pp，进一步会把裁判当分类器拆看 TPR/TNR 与 Cohen\'s κ，用 Rogan-Gladen 做偏差纠偏，并在生产侧引入 <code>pass^k</code> 与 Per-Sample 缓存止抖。<br><b>③ 防作弊与防越界：</b>面对更自主的 Coding/工具型 Agent，会补齐沙箱特权分离、<code>MUST</code>/<code>SHOULD</code> 分级门禁，以及类似 Spotify 的独立 Diff 安全否决层。'),
-          callout('pit', '别踩的三个坑', '<b>① 把团队的数说成自己的。</b>611 条评测集、96.6% 这些要先说「这是团队口径，我参与的是评测数据治理和评分落地」。<br><b>② 10 倍只报倍数。</b>面试官会当场心算，必须能说出优化前后两个绝对耗时。<br><b>③ 说「用了缓存，模型不用再推理」。</b>回放的只有外部工具的返回值，Agent 的推理每次都是真的。')));
+        section('面试时 15 秒怎么说', { hint: '支持 15 秒节奏演练与话术避坑翻牌' },
+          pitchCoach(scope)));
     },
   });
 })();
