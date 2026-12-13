@@ -1,7 +1,7 @@
 /* 用例转自动化：把文字用例变成能跑的脚本 */
 (function () {
   'use strict';
-  const { h, section, callout, chip, btn, seg, metrics, cards, tabs, quiz, beforeAfter, code, legend, table, stage, diagram, player } = Viz;
+  const { h, section, callout, chip, btn, seg, slider, metrics, cards, tabs, quiz, beforeAfter, code, legend, table, stage, diagram, player } = Viz;
 
   /** 在 sc 存活期间反复执行 fn；sc 被销毁后自动停下 */
   function loop(sc, fn, gap) {
@@ -755,6 +755,345 @@
     return st.el;
   }
 
+  /* ============ 09 业界全景：UI 与 API 用例转自动化主流打法 ============ */
+  function industryAutoAtlas(scope) {
+    const CAMPS = [
+      {
+        label: '🔌 API 自动化阵营',
+        items: [
+          {
+            name: '契约 + 依赖图派', sub: 'RESTler · Schemathesis · EvoMaster',
+            nodes: [
+              { label: 'OpenAPI / 代码仓', sub: '提取路径、约束与枚举', icon: '📄', tone: 'blue' },
+              { label: '语义依赖图 SPDG', sub: '自动排接口先后顺序', icon: '🕸️', tone: 'violet' },
+              { label: '脚本 + 边界 Fuzz', sub: '覆盖正逆向与非法类型', icon: '⚡', tone: 'aqua' },
+              { label: '4xx 报错自修正', sub: '修参回流拉高首过率', icon: '🔁', tone: 'good' },
+            ],
+            edges: ['构图编排', '自动生成', '沙箱试跑'],
+            loopBack: '运行时报错回传 LLM 自动纠偏，突破单接口盲测', loopTone: 'aqua', loopTok: '自纠偏',
+            badges: [[1, '自动排依赖', 'violet'], [3, '闭环修参', 'good']],
+            kpis: [
+              ['核心解决', '多接口依赖传参', '解决「先创建再查询再修改」的参数上下文串接', 'violet'],
+              ['覆盖深度', '正逆向 + 5xx 猎捕', 'Schemathesis / EvoMaster 专挖边界与非法入参崩盘', 'aqua'],
+              ['工程门槛', '契约完整度', 'OpenAPI 缺约束或缺少合法 example 时极易大面积 400', 'warn'],
+            ],
+            why: '纯靠自然语言让模型写接口脚本容易编造字段名；把 OpenAPI 规范和语义依赖图当骨架，脚本才稳。',
+            link: '对应本页把「OpenAPI 契约 + 造数 CLI + 存量模板检索」做成 API 转换前置。',
+          },
+          {
+            name: '真实流量锻造 E2E', sub: 'HAR / cURL2Code · 录制转脚本',
+            nodes: [
+              { label: '操作一遍 / 抓流量', sub: '录制真实 HAR 或 cURL', icon: '📼', tone: 'blue' },
+              { label: '去噪与参数抽取', sub: '剔除 Token/时间戳/随机 ID', icon: '🧹', tone: 'aqua' },
+              { label: 'LLM 锻造场景脚本', sub: '串联多步依赖 + 补业务断言', icon: '🔨', tone: 'violet' },
+              { label: '复用统一 Client 入库', sub: '单接口跃升多步 E2E', icon: '✅', tone: 'good' },
+            ],
+            edges: ['剥离动态态', '提炼关联', '过门禁入仓'],
+            loopBack: '把日常测试的每一次有效点击直接沉淀成可回归 API E2E 资产', loopTone: 'green', loopTok: '资产沉淀',
+            badges: [[0, '零猜参', 'blue'], [2, '单接口→E2E', 'violet']],
+            kpis: [
+              ['最大红利', '真实入参免猜', '直接从真实前端请求里拿到精确字段名、Header 与枚举', 'good'],
+              ['关键动作', '动态字段参数化', '必须把硬编码 ID 替换为上一步提取变量，否则二次跑必挂', 'orange'],
+              ['必加闸门', '防抄现状当预期', '流量只用来给入参和路径，断言预期仍须对照需求校验', 'bad'],
+            ],
+            why: '从零手写跨 5–10 个接口的场景脚本极慢；用真实操作录下 HAR 再由 Agent 提炼参数化脚本与断言，编写耗时可降 70%+。',
+            link: '对应本页「有页面先跑 UI 录 HAR 反补 API」的实战抓手。',
+          },
+          {
+            name: '三层架构 + 模板检索', sub: '数据层 / 封装层 / 场景层',
+            nodes: [
+              { label: '冻结文字用例', sub: '绑定 case_id 与验收点', icon: '📝', tone: 'blue' },
+              { label: '检索存量相似脚本', sub: '按元数据找最像模板', icon: '🔍', tone: 'aqua' },
+              { label: '只改本次增量 Diff', sub: '复用公共 Client 与造数层', icon: '✂️', tone: 'violet' },
+              { label: 'AST 守卫 + 变异验毒', sub: '验过再提 MR 入库', icon: '🛡️', tone: 'good' },
+            ],
+            edges: ['复用模板', '增量改写', '门禁验毒'],
+            loopBack: '公共登录/鉴权/清理下沉封装层，避免 200 条脚本各自造轮子', loopTone: 'violet', loopTok: '控维护债',
+            badges: [[2, '复用 Client', 'violet'], [3, '变异验毒', 'good']],
+            kpis: [
+              ['结构纪律', '三层硬解耦', '数据层 · Client 封装层 · 场景层分开，防脚本腐化', 'blue'],
+              ['提效机制', '增量改写', '复用相似存量脚本比从零写首跑通过率高得多', 'aqua'],
+              ['防假绿线', '行为 + 数据双断', '强绑 request_id 回读，禁止只判 HTTP 200', 'good'],
+            ],
+            why: '让 AI 每次从零裸写 requests 代码会迅速制造维护灾难；统一三层框架并把公共能力下沉成工具，首跑率和可维护性才同时涨。',
+            link: '与本页「一 Case 一目录 + 禁直接 import requests + 统一 Client」完全对齐。',
+          },
+        ],
+      },
+      {
+        label: '🖥️ UI 自动化阵营',
+        items: [
+          {
+            name: 'Playwright MCP 探索落代码', sub: 'Accessibility Tree · 零 AI 回归',
+            nodes: [
+              { label: 'Agent 读无障碍树', sub: 'Role + Name 语义探索', icon: '🌳', tone: 'blue' },
+              { label: '真实操作跑通主链', sub: '记录稳定 test-id / role', icon: '🖱️', tone: 'aqua' },
+              { label: '落盘确定性 spec', sub: '原生 Playwright + 自动等待', icon: '📜', tone: 'violet' },
+              { label: 'CI 毫秒级零 AI 复跑', sub: '无模型延迟与 Token 费', icon: '⚡', tone: 'good' },
+            ],
+            edges: ['探索拿定位', '固化脚本', '进 CI 门禁'],
+            loopBack: '只在开发/探索期用 AI 降编写门槛，正式回归零模型依赖', loopTone: 'aqua', loopTok: '极速稳定',
+            badges: [[0, 'A11y Tree', 'blue'], [3, '零 AI 回归', 'good']],
+            kpis: [
+              ['执行速度', '毫秒级 / 步', '原生 Playwright 执行，完美适配高频 CI/CD 流水线', 'good'],
+              ['抗脆机制', 'Auto-waiting', '内置元素可见/可点自动等待，彻底消灭 Thread.sleep', 'aqua'],
+              ['工程前提', '前端协作规范', '需推动核心控件加 data-testid 与清晰无障碍 Role', 'blue'],
+            ],
+            why: '把 AI 放在「写脚本和修定位」阶段，把「天天跑的回归」交给毫秒级确定性代码，兼得转化速度与 CI 成本。',
+            link: '对应本页栈一（原生 Playwright 81 spec：正式回归零 AI 依赖）。',
+          },
+          {
+            name: '纯视觉多模态驱动', sub: 'Midscene.js · UI-TARS · Skyvern',
+            nodes: [
+              { label: '自然语言用例', sub: 'aiAction / aiAssert 指令', icon: '💬', tone: 'blue' },
+              { label: '页面截图进 VLM', sub: '像素级语义定位元素', icon: '👁️', tone: 'violet' },
+              { label: '直接模拟人类交互', sub: '无视 CSS/XPath/Canvas', icon: '👆', tone: 'aqua' },
+              { label: '视觉理解 + 弹窗自处', sub: '自动关广告与等加载', icon: '✅', tone: 'good' },
+            ],
+            edges: ['截屏感知', '坐标点击', '多模态校验'],
+            loopBack: '天然免疫前端技术栈重构（React→Vue 照样跑），零 XPath 维护', loopTone: 'violet', loopTok: '免定位维护',
+            badges: [[1, '无视 DOM 变更', 'violet'], [3, '秒级/步 + Token', 'warn']],
+            kpis: [
+              ['转化门槛', '极低（自然语言）', '复杂 Canvas / 跨端 / 动态布局也能快速拉起自动化', 'good'],
+              ['天然短板', '秒级延迟 + 算力费', '每步截图调 VLM 比原生脚本慢数十倍，难做全量高频回归', 'warn'],
+              ['最大风险', '视觉幻觉断言', '绝不能只靠 VLM 看图说「对了」，关键结果要叠加接口/DB 校验', 'bad'],
+            ],
+            why: '纯视觉是攻克高频改版页面、Canvas 和零代码探索的利器，但受限于耗时与非确定性，全量高频 CI 更适合混合架构。',
+            link: '对应本页原则：探索与自愈可借视觉能力，最终断言必须确定化。',
+          },
+          {
+            name: '双流解耦 · AUITestAgent', sub: '交互与校验正交拆分 · 学术/工业实践',
+            nodes: [
+              { label: '自然语言需求', sub: '跨页业务一致性校验', icon: '📝', tone: 'blue' },
+              { label: 'GUI 交互流 Agent', sub: '专职规划点击与路径探索', icon: '🧭', tone: 'violet' },
+              { label: '多维数据提取校验流', sub: '跨页抓数做独立一致性断言', icon: '🔎', tone: 'orange' },
+              { label: '分级基准评测', sub: 'L1 100% / L2 80% / L3 50%', icon: '📊', tone: 'good' },
+            ],
+            edges: ['执行交互', '提取证据', '独立判定'],
+            loopBack: '把「怎么点」和「对不对」拆成两个正交子任务，防单 Agent 顾此失彼', loopTone: 'orange', loopTok: '双流解耦',
+            badges: [[2, '召回 90% · 误报 4.5%', 'good'], [3, '人工一致 94%', 'aqua']],
+            kpis: [
+              ['异常召回率', '90%（误报 4.5%）', '对注入 GUI 功能异常保持高召回与低噪声', 'good'],
+              ['人工一致性', '94%', '在复杂商业 App 跨页业务场景中高度贴合人工判断', 'aqua'],
+              ['任务分级', 'L1/L2/L3', '简单 100% / 中等 80% / 困难 50%，诚实暴露复杂度梯度', 'violet'],
+            ],
+            why: '让同一个 Agent 边操作复杂页面边记跨页数据很容易上下文遗忘；解耦「交互流」与「校验流」显著拉高断言可信度。',
+            link: '和本页「定位步骤可动、断言契约独立锁死」的解耦思想一脉相承。',
+          },
+          {
+            name: '混合分层自愈架构', sub: '确定性主跑 + Healenium / VLM 兜底',
+            nodes: [
+              { label: '确定性脚本主跑', sub: '90% 步走 test-id 毫秒过', icon: '⚡', tone: 'good' },
+              { label: '定位失效触发自愈', sub: '仅异常步唤醒 AI 代理', icon: '🚑', tone: 'orange' },
+              { label: '属性打分 / VLM 重找', sub: '生成新定位候选并重跑', icon: '🔧', tone: 'violet' },
+              { label: '断言锁死 + 自动提 PR', sub: 'AUTO_OK 放行 / 动断言拦', icon: '🛡️', tone: 'aqua' },
+            ],
+            edges: ['正常秒过', '异常唤自愈', '守卫审 Diff'],
+            loopBack: '用 10% 的 AI 成本换取 80% 人工脚本维护工时降幅', loopTone: 'good', loopTok: '降本增稳',
+            badges: [[0, '主干毫秒级', 'good'], [3, '断言只读', 'aqua']],
+            kpis: [
+              ['维护成本', '工时降 ~80%', '前端小改版不再批量报红，脚本自愈率提 20–30pp+', 'good'],
+              ['速度与费用', '近原生极速', '平时零模型调用，只在定位漂移时按需付费', 'aqua'],
+              ['安全红线', '严防自愈造假', '自愈只准修定位器，动断言必查前端 MR diff 证据', 'red'],
+            ],
+            why: '全原生脚本怕改版、全视觉 Agent 又慢又贵。大厂落地主流正收敛到「确定性主跑 + AI 异常自愈 + 断言只读门禁」。',
+            link: '正是本页第 08 节「定位可修、断言只读 + 三级分流门禁」的目标终态。',
+          },
+        ],
+      },
+    ];
+
+    let campIdx = 0, itemIdx = 0, animSc = null;
+    const subPickWrap = h('div', { class: 'row' });
+    const svgBox = h('div', { class: 'c2a-svg-box' });
+    const kpiBox = h('div', { class: 'grid c3' });
+    const noteBox = h('div', { class: 'grid c2' });
+
+    function drawItem() {
+      if (animSc) animSc.dispose();
+      const sc = animSc = scope.child();
+      const it = CAMPS[campIdx].items[itemIdx];
+      svgBox.textContent = '';
+      const d = diagram({ w: 920, h: 248 });
+      const P = [
+        { x: 100, y: 96, w: 158, h: 64 },
+        { x: 340, y: 96, w: 158, h: 64 },
+        { x: 580, y: 96, w: 158, h: 64 },
+        { x: 820, y: 96, w: 158, h: 64 },
+      ];
+      it.nodes.forEach((n, i) => d.node('n' + i, Object.assign({}, P[i], n)));
+      d.edge('e0', 'n0', 'n1', { label: it.edges[0], labelDy: 16 });
+      d.edge('e1', 'n1', 'n2', { label: it.edges[1], labelDy: 16 });
+      d.edge('e2', 'n2', 'n3', { label: it.edges[2], labelDy: 16 });
+      d.edge('efb', 'n3', 'n0', { from: 'b', to: 'b', bend: 60, dashed: true, tone: it.loopTone || 'aqua', label: it.loopBack, labelDy: 14 });
+      svgBox.appendChild(d.svg);
+
+      loop(sc, async () => {
+        d.set(['n0', 'n1', 'n2', 'n3'], '');
+        it.badges.forEach(([idx, txt, tone]) => d.badge('n' + idx, txt, tone));
+        for (let i = 0; i < 3; i++) {
+          d.set('n' + i, 'active');
+          await d.send(sc, 'e' + i, { tone: it.nodes[i].tone || 'blue', dur: 500 });
+        }
+        d.set('n3', 'good');
+        await sc.sleep(460);
+        await d.send(sc, 'efb', { tone: it.loopTone || 'aqua', label: it.loopTok, dur: 740 });
+        d.set('n0', 'good');
+        await sc.sleep(880);
+      }, 250);
+
+      kpiBox.textContent = '';
+      it.kpis.forEach(([l, v, n, tone]) => {
+        kpiBox.appendChild(h('div', { class: 'c2a-kpi tone-' + tone },
+          h('div', { class: 'c2a-kpi-v' }, v),
+          h('div', { class: 'c2a-kpi-l' }, l),
+          h('div', { class: 'c2a-kpi-n' }, n)));
+      });
+      noteBox.textContent = '';
+      noteBox.append(
+        h('div', { class: 'c2a-mini-note on' }, h('b', null, '💡 为什么选它：'), it.why),
+        h('div', { class: 'c2a-mini-note' }, h('b', null, '🔗 与本项目对照：'), it.link));
+    }
+
+    function renderSubPick() {
+      subPickWrap.textContent = '';
+      const items = CAMPS[campIdx].items;
+      subPickWrap.appendChild(seg({
+        options: items.map((it, i) => ({ value: i, label: it.name })),
+        value: itemIdx,
+        onChange: (i) => { itemIdx = i; drawItem(); },
+      }));
+      drawItem();
+    }
+
+    const campSeg = seg({
+      options: CAMPS.map((c, i) => ({ value: i, label: c.label })),
+      value: 0,
+      onChange: (i) => { campIdx = i; itemIdx = 0; renderSubPick(); },
+    });
+    const st = stage({
+      bar: [campSeg, h('span', { class: 'grow' }), chip('API & UI 双阵营实践', 'gray')],
+      body: h('div', { class: 'col' }, subPickWrap, svgBox, kpiBox, noteBox),
+    });
+    renderSubPick();
+    return st.el;
+  }
+
+  /* ============ 10 UI & API 自动化指标体系与提效杠杆实验室 ============ */
+  function autoMetricsLab(scope) {
+    /* Tab 1: 六大核心指标（API vs UI 对照） */
+    function kpiTableTab(el) {
+      el.append(
+        h('p', { class: 'small', style: { color: 'var(--text-2)', marginBottom: '10px' }, html: '自动化测试最怕只盯着「写了多少条脚本」冲 KPI。真正能衡量 AI 用例转自动化 ROI 的是下面六把硬尺子，API 和 UI 两条赛道的水位目标与提效动作各有侧重：' }),
+        h('div', { class: 'c2a-scroll' }, table(['核心指标', '精确口径（附分母）', '🔌 API 赛道目标与抓手', '🖥️ UI 赛道目标与抓手'], [
+          ['<b>① 自动化转化率</b>', '成功转为可执行稳定脚本数 / 可自动化冻结用例总数', '<b>80%–90%+</b><br>OpenAPI 契约 + HAR 录制转脚本 + 存量模板检索', '<b>核心主链 60%–80%</b><br>先分层：能接口验的绝不堆 UI，UI 借 Playwright MCP / 自然语言降门槛'],
+          ['<b>② 首跑一次通过率</b>', 'AI 生成后零人工修改、首次实跑即过数 / 生成脚本总数', '<b>试点 19% → 成熟 60%–80%</b><br>公共 Client 下沉 + 造数 CLI 确定化 + 契约 Lint 前置', '<b>40%–70%</b><br>实时读 A11y Tree 禁盲写 XPath + API 预造前置数据'],
+          ['<b>③ 稳定率 / Flaky 率</b>', '同一代码版本连跑 N 次结论飘忽占比（Google 经验：16% 有历史 Flaky）', '<b>Flaky &lt; 1%</b><br>独立命名空间隔离 + 幂等键 + <code>finally</code> 清理', '<b>Flaky &lt; 2%</b><br>消灭 <code>sleep</code> 改接口/终态等待 + 弹窗统一拦截器'],
+          ['<b>④ 自愈成功率 &amp; 合规率</b>', '变更报错后免人改自愈通过占比（且<b>零断言弱化</b>）', '<b>修参/字段映射自动修复</b><br>4xx 报错反哺 + <code>guard.py</code> AST 锁断言', '<b>定位器自愈提稳 20–30pp+</b><br>Healenium / VLM 重找 + 断言只读 + MR Diff 核验'],
+          ['<b>⑤ 维护工时与 CI 成本</b>', '编写/维护工时降幅 + 单轮 CI 耗时 + Token 算力费', '<b>工时降 70%+ · 分钟级 CI</b><br>三层解耦封装，变动改一处公共 Client', '<b>维护降 ~80% · 控 VLM 频次</b><br>确定性主跑毫秒级 + 仅异常步按需唤 AI 自愈'],
+          ['<b>⑥ 有效缺陷拦截率</b>', '发版前拦截真缺陷数 / 总缺陷数 + 变异得分（Mutation Score）', '<b>变异验毒必红</b><br>代理层篡改字段验脚本真抓错，清零只断 HTTP 200', '<b>异常召回 ≥90% · 误报 &lt;5%</b><br>业务接口回读断言优先于文案断言，禁只断元素可见'],
+        ])));
+    }
+
+    /* Tab 2: 提效杠杆模拟器（API / UI 双赛道） */
+    function leverSimTab(el) {
+      const TRACKS = {
+        api: {
+          label: '🔌 API 自动化调优赛道',
+          base: { firstRun: 19, stable: 72, maint: 85, ciMin: 35 },
+          levers: [
+            { title: '① 公共封装与造数 CLI 下沉', sub: '登录、鉴权、造数、清理做成标准库，AI 只调用（直击 38/121 最大返工源）', on: false, dFirst: 22, dStable: 12, dMaint: -28, dCi: -8, tone: 'blue' },
+            { title: '② 提测前契约 Lint + 存量模板检索', sub: '强校验 OpenAPI 枚举与 example，按元数据复用相似脚本只改 Diff', on: false, dFirst: 20, dStable: 5, dMaint: -18, dCi: -4, tone: 'aqua' },
+            { title: '③ 一 Case 一 Subagent + 独立目录', sub: '彻底隔断上下文串台与样板克隆假通过，生成侧并行加速', on: false, dFirst: 14, dStable: 6, dMaint: -16, dCi: -7, tone: 'violet' },
+            { title: '④ 4xx 自动修参 + 变异验毒门禁', sub: '按报错自动收敛参数错，用 AST 守卫与变异验毒锁死真有效率', on: false, dFirst: 9, dStable: 4, dMaint: -12, dCi: 2, tone: 'good' },
+          ],
+        },
+        ui: {
+          label: '🖥️ UI 自动化调优赛道',
+          base: { firstRun: 25, stable: 58, maint: 92, ciMin: 48 },
+          levers: [
+            { title: '① 推动 data-testid + 无障碍树定位', sub: '告别脆弱 XPath/CSS 绝对路径，探索期从实时 A11y Tree 拿稳定语义定位', on: false, dFirst: 18, dStable: 16, dMaint: -26, dCi: -4, tone: 'blue' },
+            { title: '② 消灭 sleep + API 造数跳过冗长 UI 前置', sub: '改用 Playwright 自动等待与网络响应终态，登录/准备数据全走 API 注入', on: false, dFirst: 16, dStable: 15, dMaint: -12, dCi: -22, tone: 'aqua' },
+            { title: '③ 弹窗统一拦截器 + 业务接口优先断言', sub: '全局消化广告/引导弹窗，断言优先核对后端回读而非易变 UI 文案', on: false, dFirst: 11, dStable: 7, dMaint: -18, dCi: -3, tone: 'violet' },
+            { title: '④ 确定性主跑 + 异常步 VLM/Healenium 自愈', sub: '90% 正常步零 AI 秒跑，仅元素漂移时唤起自愈并锁死断言只读', on: false, dFirst: 6, dStable: 3, dMaint: -24, dCi: 3, tone: 'good' },
+          ],
+        },
+      };
+      let track = 'api';
+      const listBox = h('div', { class: 'col' });
+      const barBox = h('div', { class: 'col' });
+      const verdict = h('div', { class: 'c2a-verdict' });
+
+      function paint() {
+        const t = TRACKS[track];
+        let first = t.base.firstRun, stable = t.base.stable, maint = t.base.maint, ci = t.base.ciMin;
+        listBox.textContent = '';
+        t.levers.forEach((lv) => {
+          if (lv.on) { first += lv.dFirst; stable += lv.dStable; maint += lv.dMaint; ci += lv.dCi; }
+          listBox.appendChild(h('button', {
+            type: 'button',
+            class: 'c2a-lever tone-' + lv.tone + (lv.on ? ' on' : ''),
+            onclick: () => { lv.on = !lv.on; paint(); },
+          }, h('div', { class: 'c2a-lever-t' }, (lv.on ? '✅ ' : '○ ') + lv.title), h('div', { class: 'c2a-lever-s' }, lv.sub)));
+        });
+        first = Math.min(92, first);
+        stable = Math.min(99, stable);
+        maint = Math.max(12, maint);
+        ci = Math.max(8, ci);
+        const flaky = 100 - stable;
+
+        barBox.textContent = '';
+        [
+          ['首跑一次通过率', first, '%', first >= 70 ? 'good' : first >= 45 ? 'warn' : 'bad'],
+          ['执行稳定率（1 − Flaky）', stable, '%（Flaky ' + flaky + '%）', stable >= 95 ? 'good' : stable >= 82 ? 'warn' : 'bad'],
+          ['人工维护工时负担（越低越好）', maint, '%', maint <= 25 ? 'good' : maint <= 55 ? 'warn' : 'bad'],
+          ['单轮 CI 回归耗时（示意）', Math.min(100, ci * 2), ' · 约 ' + ci + ' 分钟', ci <= 20 ? 'good' : ci <= 32 ? 'warn' : 'bad'],
+        ].forEach(([lab, val, u, tone]) => {
+          barBox.appendChild(h('div', { class: 'c2a-pbar tone-' + tone },
+            h('div', { class: 'c2a-pbar-h' }, h('span', null, lab), h('b', { class: 'mono' }, (u.indexOf('·') >= 0 ? u.slice(3) : val + u))),
+            h('div', { class: 'c2a-pbar-t' }, h('i', { style: { width: val + '%' } }))));
+        });
+
+        const onCnt = t.levers.filter((x) => x.on).length;
+        verdict.className = 'c2a-verdict ' + (onCnt >= 3 ? 'good' : onCnt >= 1 ? 'warn' : 'bad');
+        verdict.innerHTML = onCnt === 0
+          ? '<b>初始状态（演示推演）：</b>' + (track === 'api'
+            ? '首跑只有 19%，大量时间耗在重复写登录/造数/猜参数和长上下文串台。依次点亮左侧 4 个工程抓手试试。'
+            : '传统 UI 自动化最痛的「三座大山」：脆弱定位器 + 死等 sleep + 页面一改全片挂红，维护成本反超收益。点亮左侧抓手试试。')
+          : onCnt === 4
+            ? '<b>🚀 全套工程杠杆拉满（演示推演）：</b>首跑通过率拉升至 <b>' + first + '%</b>、Flaky 压低到 <b>' + flaky + '%</b>、人工维护负担砍掉 <b>' + (t.base.maint - maint) + ' pp</b>。记住：AI 只负责降编写和自愈门槛，真正撑起高稳定和高可信的是底层的确定性封装与门禁。'
+            : '<b>已开启 ' + onCnt + ' / 4 项动作：</b>首跑率 ' + t.base.firstRun + '% → <b>' + first + '%</b>，稳定率 ' + t.base.stable + '% → <b>' + stable + '%</b>。继续补齐剩余工程短板看协同效果。';
+      }
+
+      const sw = seg({ options: [{ value: 'api', label: TRACKS.api.label }, { value: 'ui', label: TRACKS.ui.label }], value: 'api', onChange: (v) => { track = v; paint(); } });
+      el.append(
+        h('div', { class: 'row', style: { marginBottom: '12px' } }, sw, h('span', { class: 'grow' }),
+          btn('✨ 全部开启', { sm: true, kind: 'primary', onClick: () => { TRACKS[track].levers.forEach((l) => { l.on = true; }); paint(); } }),
+          btn('↺ 重置', { sm: true, onClick: () => { TRACKS[track].levers.forEach((l) => { l.on = false; }); paint(); } })),
+        h('div', { class: 'grid c2 c2a-top' }, listBox, h('div', { class: 'card col' }, barBox, verdict)));
+      paint();
+    }
+
+    /* Tab 3: 6 个看似提效实则负资产的翻车坑 */
+    function pitfallCardsTab(el) {
+      el.append(
+        cards([
+          { icon: '🐢', title: '1. 全量回归硬上纯 VLM 视觉跑', tone: 'bad', html: '<b>坑：</b>每步截屏调多模态大模型，CI 慢 10–30 倍、月烧巨额 Token，还引入视觉幻觉。<br><b>解：</b>90% 确定性原生 Playwright 秒跑，仅在定位失效时按需唤醒 AI 自愈。' },
+          { icon: '🔁', title: '2. 靠 retry=3 把 Flaky 扫进地毯', tone: 'warn', html: '<b>坑：</b>失败自动重试 3 次变绿了就当没事，真正偶发并发 Bug 和时序隐患长期带病上线（Google 统计 84% 翻红是 Flaky，2–16% 算力白烧重跑）。<br><b>解：</b>重跑过标为 <code>FLAKY</code> 进隔离区限时治理，绝不伪装成稳过。' },
+          { icon: '🏔️', title: '3. 测试金字塔倒挂：啥都往 UI 塞', tone: 'orange', html: '<b>坑：</b>把 200 条字段边界校验全写成 UI 点页面，又慢又脆。<br><b>解：</b>边界/权限/异常全下沉 API 层，UI 只保留核心端到端主链路与关键交互。' },
+          { icon: '🎭', title: '4. 放任自愈改断言或静默降级', tone: 'bad', html: '<b>坑：</b>为了自愈成功率好看，允许 AI 把报错文案抄成预期或删断言。<br><b>解：</b>定位符与断言物理隔离；动定位器 <code>AUTO_OK</code>，动断言必查前端 MR diff 证据。' },
+          { icon: '🧪', title: '5. 用本地 Mock 跑绿冒充真实集成', tone: 'violet', html: '<b>坑：</b>下游接口连不上就让 AI 写假 Mock，结构体早就和线上漂移，绿了白绿。<br><b>解：</b>Mock 结果绝不计入准出；真连沙箱并留 <code>request_id</code> 落库回读证据。' },
+          { icon: '📈', title: '6. 只考核转化率，不看变异得分', tone: 'blue', html: '<b>坑：</b>一味压「手工用例 90% 转自动化」，催生大批只判 <code>status == 200</code> 的僵尸脚本。<br><b>解：</b>新脚本与改动脚本必过变异验毒——故意改错字段不红的一律打回。' },
+        ], 2));
+    }
+
+    return tabs(scope, [
+      { label: '📊 UI & API 六大核心指标', render: kpiTableTab },
+      { label: '🎛️ 指标提升杠杆模拟器', render: leverSimTab },
+      { label: '💥 6 个「假提效」翻车坑', render: pitfallCardsTab },
+    ]);
+  }
+
   /* ============ 页面 ============ */
   Viz.register({
     id: 'case2auto', group: 'ai', icon: '🛠️',
@@ -870,6 +1209,27 @@
   .m-case2auto .c2a-cline { white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; }
   .m-case2auto .c2a-tree button small { margin-left: 0; width: 100%; padding-left: 24px; }
 }
+.m-case2auto .c2a-top { align-items: start; }
+.m-case2auto .c2a-svg-box { overflow-x: auto; }
+.m-case2auto .c2a-kpi { padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--tone, var(--c-blue)); }
+.m-case2auto .c2a-kpi-v { font-family: var(--mono); font-size: 16px; font-weight: 750; color: var(--text); }
+.m-case2auto .c2a-kpi-l { font-size: 12.5px; font-weight: 650; color: var(--text-2); margin-top: 2px; }
+.m-case2auto .c2a-kpi-n { font-size: 12px; color: var(--text-3); margin-top: 2px; }
+.m-case2auto .c2a-mini-note { font-size: 13px; color: var(--text-2); padding: 9px 11px; border-radius: var(--radius-sm); background: var(--surface); border: 1px solid var(--border); }
+.m-case2auto .c2a-mini-note.on { border-left: 3px solid var(--c-violet); color: var(--text); }
+.m-case2auto .c2a-pbar { display: flex; flex-direction: column; gap: 4px; }
+.m-case2auto .c2a-pbar-h { display: flex; justify-content: space-between; font-size: 13px; color: var(--text-2); }
+.m-case2auto .c2a-pbar-h b { color: var(--text); }
+.m-case2auto .c2a-pbar-t { height: 10px; border-radius: 999px; background: var(--surface-2); overflow: hidden; border: 1px solid var(--border); }
+.m-case2auto .c2a-pbar-t i { display: block; height: 100%; border-radius: 999px; background: var(--tone, var(--c-blue)); transition: width 0.3s var(--ease); }
+.m-case2auto .c2a-lever { appearance: none; font-family: inherit; text-align: left; cursor: pointer; padding: 10px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border); border-left: 3px solid var(--border-strong); background: var(--surface); color: var(--text); transition: all 0.16s; }
+.m-case2auto .c2a-lever:hover { background: var(--surface-2); }
+.m-case2auto .c2a-lever.on { border-color: var(--tone, var(--c-violet)); border-left-color: var(--tone, var(--c-violet)); background: color-mix(in srgb, var(--tone, var(--c-violet)) 12%, var(--surface)); }
+.m-case2auto .c2a-lever-t { font-size: 13.5px; font-weight: 650; }
+.m-case2auto .c2a-lever-s { font-size: 12px; color: var(--text-2); margin-top: 3px; line-height: 1.45; }
+:root[data-theme="dark"] .m-case2auto .dg .nd .sb { fill: var(--text-2); }
+:root[data-theme="dark"] .m-case2auto .dg .eg .el { fill: var(--text); }
+:root[data-theme="dark"] .m-case2auto .dg .bdg rect { fill: color-mix(in srgb, var(--tone, var(--text)) 78%, var(--bg)); }
 `,
     render(body, scope) {
       body.append(
@@ -935,6 +1295,14 @@
           h('p', { class: 'small muted', style: { margin: '10px 0 14px' }, html: '诚实区分进度：归因判断、用例契约、<code>guard.py</code>、<code>request_id</code> 取证与 fail-closed 门禁思想已落地；「UI 定位符与断言物理拆两份 + 按前端 MR diff 自动分级分流」属于正在补齐推进的设计方案。下面亲手试试当一次门禁：' }),
           cheatGame()),
 
+        section('业界全景：UI 与 API 用例转自动化的主流打法', { hint: '切换 API / UI 阵营与 7 种工程路线，直接看流程动画' },
+          h('p', { html: '放眼一线互联网团队与 GitHub 开源生态，API 自动化与 UI 自动化已经长出完全不同的主流架构：API 侧比拼<b>契约依赖图、真实流量锻造 E2E 与三层解耦封装</b>；UI 侧则在<b>原生极速代码（Playwright MCP）、纯视觉驱动（Midscene / Skyvern）、双流解耦（AUITestAgent）与混合分层自愈</b>之间找速度、稳定与成本的最优平衡。' }),
+          industryAutoAtlas(scope)),
+
+        section('UI & API 自动化指标体系与提效杠杆实验室', { hint: '六大指标口径 · API/UI 提效模拟器 · 6 个假提效翻车坑' },
+          h('p', { html: '「把用例转成脚本」只是起点，真正决定自动化是<b>提效资产</b>还是<b>维护负资产</b>的是六大指标：转化率、首跑通过率、稳定率（Flaky）、合规自愈率、维护成本和缺陷拦截率。下面可以直接动手模拟各项工程动作对指标的撬动：' }),
+          autoMetricsLab(scope)),
+
         section('考考你',
           quiz({ q: '把 200 多条文字用例丢给同一个 Agent 一口气转成脚本，最容易出什么问题？', opts: [
             { t: '只是跑得慢一点，脚本质量不受影响', why: '不只是慢。对话一长，前面的报错堆栈和旧代码会不断污染后面的生成。' },
@@ -950,11 +1318,16 @@
             { t: '多跑 5 遍，次次都是绿的就行', why: '废话脚本跑 100 遍也是绿的，稳定性不等于有效性。' },
             { t: '做变异验毒（故意改错核心字段或拦落库，看脚本会不会变红）+ 核对 request_id 回读证据', ok: true, why: '好测试不仅要在对的时候绿，更要在错的时候红。注入明显业务错误还跑绿，100% 实锤没验到点子上，直接打回重写。' },
             { t: '让同一个 AI 自己 review 一遍打个分', why: '修复者或生成者不能自己给自己当裁判，必须靠确定性的结构守卫、真实证据和变异验毒兜底。' },
+          ] }),
+          quiz({ q: '高频 CI 流水线里跑 UI 回归测试，为什么业界主流越来越倾向「原生 Playwright 主跑 + 异常步按需唤起 AI 视觉/属性自愈」，而不是每一步都用纯 VLM 视觉模型跑？', opts: [
+            { t: '因为纯视觉 VLM 根本点不准页面上的按钮', why: '现代 VLM（如 Midscene / UI-TARS）在复杂页面与 Canvas 上的定位准确率已经很高，瓶颈不在能不能点到。' },
+            { t: '纯 VLM 每步截屏推理耗时秒级且算力贵、存在非确定性；混合分层架构平时享受毫秒级零 AI 极速，只在定位漂移时花 10% AI 成本换 80% 维护降幅', ok: true, why: '把确定性留给高频回归主干，把 AI 弹性留给探索期和异常自愈，并用断言只读锁死底线，是工程 ROI 最优解。' },
+            { t: '因为 Playwright 不支持和 AI 框架一起使用', why: 'Playwright 既支持 Playwright MCP，也能无缝挂载 Midscene 或 Healenium，完全不是兼容性限制。' },
           ] })),
 
         section('面试时 15 秒怎么说',
           callout('say', '开口先给结论和数', '「用例转自动化这块，首个试点需求 AI 生成 <b>235 条</b>脚本，首跑一次可用 <b>45 条（19%）</b>，经过归因和修复回流，终态 <b>200 条可自动执行（85.1%）</b>；返工的 121 条里取值和传参占了 34 条。做法是用五阶段 Workflow 约束模型，按「一个 Case ID 一个目录」隔离资产，向一 Case 一 Subagent 演进防上下文污染；防假通过守住一条原则加三道闸——定位和参数可修、断言只读，靠结构守卫、<code>request_id</code> 回读证据和变异验毒兜底。」'),
-          callout('pit', '别踩的坑', '① <b>别把 UI 进度说满</b>：明确区分已实跑的 <code>autotest</code> 原生 Playwright（81 spec）和 AI 闭环仓里还在待资产生成的 35 条 UI；② <b>没核实的数不报</b>：日常需求的自动执行率目前没有书面核实出处，面试只报试点的 200/235 和 45/235；③ 讲 UI 自愈「断言/定位符物理拆两份 + 按 MR diff 分级」时，要如实说明这是正在补齐的方案，不要说成已全量跑过的历史事实。')));
+          callout('pit', '别踩的坑', '① <b>别把 UI 进度说满</b>：明确区分已实跑的 <code>autotest</code> 原生 Playwright（81 spec）和 AI 闭环仓里还在待资产生成的 35 条 UI；② <b>没核实的数不报</b>：日常需求的自动执行率目前没有书面核实出处，面试只报试点的 200/235 和 45/235；③ 被追问怎么持续抬高 API/UI 首跑率与稳定率时，分层讲清「公共封装与造数下沉、HAR 流量锻造、Playwright 确定性主跑 + 异常步自愈、Flaky 隔离区治理与变异验毒」，体现体系化工程视角。')));
     },
   });
 })();

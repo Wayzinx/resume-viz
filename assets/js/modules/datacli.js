@@ -1,7 +1,7 @@
 /* 造数与任务构造 —— 测试第 ② 阶段与测试助手 */
 (function () {
   'use strict';
-  const { h, section, callout, chip, btn, seg, metrics, cards, tabs, quiz, beforeAfter, code, legend, table, stage, bars, diagram, player } = Viz;
+  const { h, section, callout, chip, btn, seg, slider, metrics, cards, tabs, quiz, beforeAfter, code, legend, table, stage, bars, diagram, player } = Viz;
 
   /** 在 sc 存活期间反复执行 fn；sc 被销毁后自动停下 */
   function loop(sc, fn, gap) {
@@ -743,6 +743,296 @@
     return st.el;
   }
 
+  /* ============ 09 业界全景：大厂与开源怎么解「造数与任务构造」 ============ */
+  function industryDataAtlas(scope) {
+    const ITEMS = [
+      {
+        name: '契约依赖推断派', sub: 'Microsoft RESTler · Schemathesis · RESTGPT',
+        nodes: [
+          { label: 'OpenAPI / Proto', sub: '提取 schema 与约束', icon: '📄', tone: 'blue' },
+          { label: '依赖图推断', sub: '谁产出 ID → 谁消费 ID', icon: '🕸️', tone: 'violet' },
+          { label: '语义参数生成', sub: 'LLM 填合法/边界组合', icon: '🧠', tone: 'aqua' },
+          { label: '4xx 报错反哺', sub: '动态修正进入下一轮', icon: '🔁', tone: 'good' },
+        ],
+        edges: ['解析契约', '拓扑排序', '真调验证'],
+        loopBack: '首次 400 报错自动回填字段约束，次轮零猜参', loopTone: 'aqua', loopTok: '自纠偏',
+        badges: [[1, 'Producer→Consumer', 'violet'], [3, '闭环纠偏', 'good']],
+        kpis: [
+          ['核心武器', '有状态序列', '自动推演 Create→Get→Update→Delete 依赖', 'violet'],
+          ['数据合法性', '契约硬边界', '枚举/范围/必填走机器展开，语义字段走 LLM', 'blue'],
+          ['适用场景', 'API / 全新接口', '线上无流量时也能稳定造出合法前置资源', 'aqua'],
+        ],
+        why: '随机 Fuzzing 90% 死在 400 前置缺失；把接口契约做成依赖图 + 4xx 报错反哺，才能打穿深层业务链路。',
+        link: '和本页「三类入参拆分 + Swagger 自动生成造数 CLI」同源。',
+      },
+      {
+        name: '流量录制回放派', sub: '开源 jvm-sandbox-repeater · AREX',
+        nodes: [
+          { label: '生产/预发流量', sub: '无侵入 JVM 探针采集', icon: '🌊', tone: 'blue' },
+          { label: '降噪与脱敏', sub: '剥离时间戳/UUID/隐私', icon: '🧹', tone: 'aqua' },
+          { label: '子调用精准 Mock', sub: '冻结 DB / RPC / Cache', icon: '📼', tone: 'orange' },
+          { label: '泛化回放免造数', sub: '真实长尾场景直接复跑', icon: '✅', tone: 'good' },
+        ],
+        edges: ['无侵入录制', '挂载子 Mock', 'Diff 比对'],
+        loopBack: '把线上真实复杂状态直接沉淀成回归数据资产', loopTone: 'green', loopTok: '流量复用',
+        badges: [[2, '免手搓数据', 'orange'], [3, '千级应用落地', 'good']],
+        kpis: [
+          ['最大优势', '免造复杂态', '直接复用真实业务长尾数据，跳过手写 SQL', 'good'],
+          ['核心难题', '流量降噪', '必须精准剥离时间、随机流水号与签名字段', 'orange'],
+          ['典型局限', '写链路 & 新功能', '全新接口无流量；强依赖真实落库的仍要真造数', 'warn'],
+        ],
+        why: '老系统接口繁多、手工造数极慢，流量回放用「录制真实状态 + 子调用 Mock」换来极高覆盖与低成本回归。',
+        link: '和本页互补：老接口回归可用流量回放，全新接口与端到端写链路走 Schema CLI 真实造数。',
+      },
+      {
+        name: '原子数据工厂 + Agent', sub: '大型电商 / 本地生活智能造数中台',
+        nodes: [
+          { label: '自然语言需求', sub: '如「跨境补贴待评订单」', icon: '💬', tone: 'blue' },
+          { label: 'RAG 匹配原子', sub: '检索各域标准造数 Skill', icon: '🔍', tone: 'violet' },
+          { label: 'DAG 链式编排', sub: '账号→商品→下单→履约', icon: '⚙️', tone: 'aqua' },
+          { label: '多域状态就绪', sub: '小时级压到分钟级', icon: '🚀', tone: 'good' },
+        ],
+        edges: ['拆解意图', '按序调用', '回读验真'],
+        loopBack: '调用轨迹统计工具误选率，反向优化原子描述与元数据', loopTone: 'violet', loopTok: '优化原子',
+        badges: [[1, '统一原子库', 'violet'], [3, '小时→分钟', 'good']],
+        kpis: [
+          ['解决痛点', '跨域长链路', '打通交易/支付/营销/物流等跨团队数据准备', 'blue'],
+          ['工程纪律', '原子标准化', '把散落脚本收编成统一元数据的 Skill，拉高复用率', 'violet'],
+          ['提效水位', '小时 → 分钟级', '消除 70% 重复造轮子与跨人拉群沟通等待', 'good'],
+        ],
+        why: '让每个测试各自写脚本只会导致千人千面、改一个字段全线崩盘；把造数能力原子化、平台化后交给 Agent 编排才能规模复用。',
+        link: '和本页「测试助手 5 核心 Skill + 渐进式 YAML 规则加载」高度一致。',
+      },
+      {
+        name: '容器沙箱与影子隔离', sub: 'Testcontainers · 影子库 / 动态租户',
+        nodes: [
+          { label: '用例启动声明', sub: '申领独立环境与命名空间', icon: '📦', tone: 'blue' },
+          { label: '用完即焚容器', sub: 'Docker 拉起干净 DB/MQ', icon: '🐳', tone: 'aqua' },
+          { label: '影子路由隔离', sub: '按 TraceID/租户写影子表', icon: '🧱', tone: 'violet' },
+          { label: '并发零污染销毁', sub: '跑完自动回收零残留', icon: '🧹', tone: 'good' },
+        ],
+        edges: ['起净环境', '写操作隔离', '用完销毁'],
+        loopBack: '把「共享测试环境数据互踩」从架构根部消灭', loopTone: 'aqua', loopTok: '干净重跑',
+        badges: [[1, '用完即焚', 'aqua'], [3, '0 脏数据', 'good']],
+        kpis: [
+          ['隔离粒度', '用例 / 命名空间', '杜绝并发写操作主键撞车与状态互改', 'aqua'],
+          ['可移植性', '本地 = CI', 'Testcontainers 让研发本地与 CI 共享同一份数据初始化', 'blue'],
+          ['成本权衡', '冷启动优化', '大数据重型集群难以全容器化，需结合逻辑命名空间+TTL GC', 'warn'],
+        ],
+        why: '微服务能用 Testcontainers 秒起干净库；重型大数据平台起不了整套集群，就必须靠独立命名空间、幂等键与定期清理守住隔离底线。',
+        link: '对应本页第 07 节「独立命名空间 + 唯一 ID + 读写分离 + 用完即清」。',
+      },
+      {
+        name: '合规合成数据工厂', sub: 'LLM + 约束求解器 · 大数据仿真造数',
+        nodes: [
+          { label: '脱敏画像 / DDL', sub: '表结构 + 分布统计 + 规则', icon: '📊', tone: 'blue' },
+          { label: '合成数据引擎', sub: 'LLM 语义 + 分布/外键求解', icon: '🧬', tone: 'violet' },
+          { label: '极端长尾注入', sub: '0.01% 异常分布/倾斜键', icon: '⚡', tone: 'orange' },
+          { label: '高仿真合规表', sub: '零 PII 泄露 · 压测高命中', icon: '✅', tone: 'good' },
+        ],
+        edges: ['学分布约束', '定向注边界', '写入源表'],
+        loopBack: 'SQL 执行计划命中率反哺合成器，修正数据倾斜与空值比例', loopTone: 'orange', loopTok: '提命中率',
+        badges: [[2, '长尾覆盖 +40%', 'orange'], [3, '隐私合规', 'good']],
+        kpis: [
+          ['破解痛点', '数据饥荒 & 合规', '禁止拷线上 PII 时，照样造出高拟真关联表数据', 'violet'],
+          ['长尾价值', '极端分支命中', '专门合成数据倾斜、空值、跨零点等低频故障样本', 'orange'],
+          ['验真标准', '外键与约束一致', '不光格式像，主子表关联与业务守恒关系必须成立', 'good'],
+        ],
+        why: '大数据引擎与金融风控不能拷线上敏感数据，纯随机脏数据又测不出真实 SQL Join 与倾斜性能，必须靠「分布统计 + 约束求解 + LLM 语义」定向合成。',
+        link: '是大平台下一步补齐海量仿真表与复杂 SQL 负载造数的演进方向。',
+      },
+    ];
+
+    let cur = 0, animSc = null;
+    const svgBox = h('div', { class: 'dc-svg-box' });
+    const kpiBox = h('div', { class: 'grid c3' });
+    const noteBox = h('div', { class: 'grid c2' });
+
+    function draw() {
+      if (animSc) animSc.dispose();
+      const sc = animSc = scope.child();
+      const it = ITEMS[cur];
+      svgBox.textContent = '';
+      const d = diagram({ w: 920, h: 248 });
+      const P = [
+        { x: 100, y: 96, w: 158, h: 64 },
+        { x: 340, y: 96, w: 158, h: 64 },
+        { x: 580, y: 96, w: 158, h: 64 },
+        { x: 820, y: 96, w: 158, h: 64 },
+      ];
+      it.nodes.forEach((n, i) => d.node('n' + i, Object.assign({}, P[i], n)));
+      d.edge('e0', 'n0', 'n1', { label: it.edges[0], labelDy: 16 });
+      d.edge('e1', 'n1', 'n2', { label: it.edges[1], labelDy: 16 });
+      d.edge('e2', 'n2', 'n3', { label: it.edges[2], labelDy: 16 });
+      d.edge('efb', 'n3', 'n0', { from: 'b', to: 'b', bend: 60, dashed: true, tone: it.loopTone || 'aqua', label: it.loopBack, labelDy: 14 });
+      svgBox.appendChild(d.svg);
+
+      loop(sc, async () => {
+        d.set(['n0', 'n1', 'n2', 'n3'], '');
+        it.badges.forEach(([idx, txt, tone]) => d.badge('n' + idx, txt, tone));
+        for (let i = 0; i < 3; i++) {
+          d.set('n' + i, 'active');
+          await d.send(sc, 'e' + i, { tone: it.nodes[i].tone || 'blue', dur: 500 });
+        }
+        d.set('n3', 'good');
+        await sc.sleep(460);
+        await d.send(sc, 'efb', { tone: it.loopTone || 'aqua', label: it.loopTok, dur: 740 });
+        d.set('n0', 'good');
+        await sc.sleep(880);
+      }, 250);
+
+      kpiBox.textContent = '';
+      it.kpis.forEach(([l, v, n, tone]) => {
+        kpiBox.appendChild(h('div', { class: 'dc-kpi tone-' + tone },
+          h('div', { class: 'dc-kpi-v' }, v),
+          h('div', { class: 'dc-kpi-l' }, l),
+          h('div', { class: 'dc-kpi-n' }, n)));
+      });
+      noteBox.textContent = '';
+      noteBox.append(
+        h('div', { class: 'dc-mini-note on' }, h('b', null, '💡 核心价值：'), it.why),
+        h('div', { class: 'dc-mini-note' }, h('b', null, '🔗 与本项目对照：'), it.link));
+    }
+
+    const pick = seg({ options: ITEMS.map((it, i) => ({ value: i, label: it.name })), value: 0, onChange: (i) => { cur = i; draw(); } });
+    const st = stage({
+      bar: [pick, h('span', { class: 'grow' }), chip('业界主流范式', 'gray')],
+      body: h('div', { class: 'col' }, svgBox, kpiBox, noteBox),
+    });
+    draw();
+    return st.el;
+  }
+
+  /* ============ 10 造数与任务构造：指标体系、策略路由与成功率调优 ============ */
+  function dataMetricsLab(scope) {
+    /* Tab 1: 五维核心指标与口径 */
+    function kpiTab(el) {
+      let totalReq = 200, toolErr = 12, paramErr = 18, envErr = 10, orphan = 8;
+      const mBox = h('div', { class: 'grid c4' });
+      const verdict = h('div', { class: 'dc-verdict' });
+
+      function paint() {
+        const failTotal = Math.min(totalReq, toolErr + paramErr + envErr);
+        const ok = totalReq - failTotal;
+        const succRate = (ok / totalReq) * 100;
+        const cleanRate = ok ? Math.max(0, ((ok - Math.min(ok, orphan)) / ok) * 100) : 0;
+        const toolRate = (toolErr / totalReq) * 100;
+        const paramRate = (paramErr / totalReq) * 100;
+
+        mBox.textContent = '';
+        [
+          ['首调造数成功率', succRate.toFixed(1) + '%', ok + ' / ' + totalReq + '（目标 ≥95%）', succRate >= 95 ? 'good' : succRate >= 80 ? 'warn' : 'bad'],
+          ['工具误选率', toolRate.toFixed(1) + '%', toolErr + ' 次选错 CLI / 传错子命令', toolRate <= 2 ? 'good' : toolRate <= 6 ? 'warn' : 'bad'],
+          ['4xx 参数契约错率', paramRate.toFixed(1) + '%', paramErr + ' 次字段名/枚举/依赖错', paramRate <= 3 ? 'good' : paramRate <= 8 ? 'warn' : 'bad'],
+          ['环境自洁率', cleanRate.toFixed(1) + '%', '孤儿脏资源残留 ' + Math.min(ok, orphan) + ' 个', cleanRate >= 98 ? 'good' : cleanRate >= 90 ? 'warn' : 'bad'],
+        ].forEach(([l, v, n, tone]) => {
+          mBox.appendChild(h('div', { class: 'metric tone-' + tone }, h('div', { class: 'mv' }, v), h('div', { class: 'ml' }, l), h('div', { class: 'mn' }, n)));
+        });
+
+        verdict.className = 'dc-verdict ' + (succRate >= 95 && cleanRate >= 98 ? 'good' : succRate >= 80 ? 'warn' : 'bad');
+        verdict.innerHTML = succRate >= 95 && cleanRate >= 98
+          ? '<b>✅ 生产级造数底座达标：</b>高首调成功率 + 极低工具误选率 + 零孤儿残留，下游用例执行才能稳定摆脱前置阻塞。'
+          : '<b>定位主要短板：</b>' + (paramErr >= toolErr && paramErr >= envErr
+            ? '当前最大损耗是 <b>4xx 契约参数错（' + paramErr + ' 次）</b> → 优先把 CLI 改为 Swagger 单源生成，报错输出合法枚举与改法。'
+            : toolErr >= envErr
+              ? '当前最大损耗是 <b>Agent 工具误选（' + toolErr + ' 次）</b> → 优先按资源收拢命名空间、精简返回 JSON、按轨迹定向重写 <code>--help</code>。'
+              : '当前最大损耗是 <b>环境与鉴权抖动（' + envErr + ' 次）</b> → 鉴权切 token 定时刷新，加租户限流与幂等键自动重试。') + (orphan > 2 ? ' 同时残留 <b>' + orphan + ' 个孤儿资源</b>，需强制 <code>try/finally</code> + TTL 定时 GC。' : '');
+      }
+
+      el.append(
+        h('p', { class: 'small', style: { color: 'var(--text-2)', marginBottom: '10px' }, html: '拖动模拟 200 次 Agent 造数调用的故障分布（演示数据），看怎么把模糊的「造数老失败」拆成四个可定向优化的工程指标：' }),
+        h('div', { class: 'grid c2 dc-sl', style: { marginBottom: '12px' } },
+          slider({ label: 'Agent 工具误选次数', min: 0, max: 40, step: 1, value: toolErr, fmt: (v) => v + ' 次', onInput: (v) => { toolErr = v; paint(); } }),
+          slider({ label: '4xx 契约参数错次数', min: 0, max: 40, step: 1, value: paramErr, fmt: (v) => v + ' 次', onInput: (v) => { paramErr = v; paint(); } }),
+          slider({ label: '鉴权/配额/环境报错', min: 0, max: 30, step: 1, value: envErr, fmt: (v) => v + ' 次', onInput: (v) => { envErr = v; paint(); } }),
+          slider({ label: '跑完未清理的孤儿资源', min: 0, max: 30, step: 1, value: orphan, fmt: (v) => v + ' 个', onInput: (v) => { orphan = v; paint(); } })),
+        mBox,
+        h('div', { style: { marginTop: '10px' } }, verdict),
+        h('h4', { style: { margin: '18px 0 8px' } }, '造数与任务构造完整五维指标表'),
+        h('div', { class: 'dc-tbl-wrap' }, table(['指标维度', '定义与公式', '健康水位参考', '核心提升动作'], [
+          ['<b>① 首调造数成功率</b>', '一次调用真实落库且回读一致数 / 总造数请求数', '≥ 95%', 'Swagger 单源生成 CLI + 可操作报错自纠偏 + 每日拨测'],
+          ['<b>② 原子复用率</b>', '调用统一原子 CLI/Skill 完成的场景 / 总造数需求', '≥ 75%', '原子元数据注册 + RAG 检索，消灭团队散装脚本'],
+          ['<b>③ 工具误选与重试比</b>', 'Agent 选错命令或冗余重试次数 / 总工具调用步数', '≤ 3%', '按轨迹统计误选 Top 5，重写描述与精简 JSON 输出'],
+          ['<b>④ 隔离与环境自洁率</b>', '并发零串数占比；跑后 100% 清理（孤儿资源 = 0）', '≥ 99%', '独立命名空间 + 幂等键 + <code>finally</code> 清理 + TTL 定期 GC'],
+          ['<b>⑤ 契约保鲜同步率</b>', '上游接口变更后自动随 schema diff 同步的造数原子占比', '100%（CI 卡点）', '监听 OpenAPI diff 自动触发造数单测与回归提醒'],
+        ])));
+      paint();
+    }
+
+    /* Tab 2: 场景策略路由器 */
+    function routerTab(el, sc) {
+      const SCENS = [
+        { label: '🆕 全新接口/新链路', target: 'cli', tone: 'violet', why: '线上零流量，没法录制回放。必须走 OpenAPI 契约 + Schema CLI 按依赖拓扑真实创建资源，缺字段打占位符不猜参。', anti: '禁直接编假 ID 或抄隔壁老接口字段。' },
+        { label: '🔁 存量老接口回归', target: 'replay', tone: 'blue', why: '线上已有海量真实复杂状态，优先用流量回放（如 AREX / repeater）录下真实流量 + 子调用 Mock + 降噪字段，零造数成本复跑。', anti: '注意剥离时间戳/随机 ID/签名，防止假 diff 噪声。' },
+        { label: '⚡ 微服务并发集成', target: 'container', tone: 'aqua', why: '组件轻量、强依赖 DB/MQ 隔离，直接用 Testcontainers 拉起用完即焚的干净容器 + 模板初始化数据，彻底消灭共享库冲突。', anti: '做好基础镜像预热，避免每次冷启动拖慢 CI。' },
+        { label: '📊 大数据海量压数', target: 'synth', tone: 'orange', why: '严禁拷线上敏感 PII，纯随机脏数又测不出真实 Join 和数据倾斜。用「分布统计 + 外键约束求解 + LLM 语义」定向合成高仿真表数据。', anti: '必须校验主子表外键守恒，否则 SQL 关联全是空结果。' },
+        { label: '🧩 跨系统复杂业务态', target: 'factory', tone: 'good', why: '横跨账号、数据源、源表、上下游调度等多域，靠自然语言触发原子数据工厂 + Agent DAG 编排，小时级压到分钟级。', anti: '写操作必带幂等键和 <code>request_id</code> 回读验真。' },
+      ];
+      const STRATS = [
+        ['cli', 'Schema 造数 CLI', '真实落库 · 拓扑依赖', 'violet'],
+        ['replay', '流量录制回放', '免造数 · 子调用 Mock', 'blue'],
+        ['container', '容器化隔离沙箱', 'Testcontainers 用完即焚', 'aqua'],
+        ['synth', '合规合成数据引擎', '保分布 · 零 PII · 注长尾', 'orange'],
+        ['factory', '原子数据工厂 + Agent', '多域 Skill · 自然语言编排', 'good'],
+      ];
+      const d = diagram({ w: 900, h: 288 });
+      d.node('in', { x: 120, y: 144, w: 184, h: 68, label: '当前测试场景', sub: '点上方按钮切换', icon: '🎯', tone: 'blue' });
+      d.node('rt', { x: 382, y: 144, w: 162, h: 68, label: '造数策略路由', sub: '不拿一把锤子\n敲所有钉子', icon: '🧭', tone: 'violet' });
+      d.edge('e_in', 'in', 'rt', { label: '特征识别', labelDy: -16 });
+      STRATS.forEach(([id, lb, sub, tone], idx) => {
+        d.node(id, { x: 726, y: 34 + idx * 55, w: 284, h: 42, label: lb, sub, tone });
+        d.edge('e_' + id, 'rt', id, { from: 'r', to: 'l', fromOff: (idx - 2) * 8 });
+      });
+
+      let cur = 0, anim = null;
+      const foot = h('div', { class: 'grid c2' });
+      function show(i) {
+        cur = i;
+        if (anim) anim.dispose();
+        const my = anim = sc.child();
+        const s = SCENS[i];
+        d.reset();
+        d.label('in', s.label.slice(3), '测试前置需求');
+        STRATS.forEach(([id, , , tone]) => {
+          d.set(id, id === s.target ? 'active' : 'dim');
+          d.set('e_' + id, id === s.target ? 'active flow' : 'dim');
+          d.badge(id, id === s.target ? '最优解' : '', tone);
+        });
+        foot.textContent = '';
+        foot.append(
+          h('div', { class: 'dc-mini-note on' }, h('b', null, '✅ 推荐打法：'), s.why),
+          h('div', { class: 'dc-mini-note' }, h('b', null, '⚠️ 避坑红线：'), s.anti));
+        (async () => {
+          d.set('in', 'hot');
+          await d.send(my, 'e_in', { tone: 'blue', dur: 460 });
+          d.set('rt', 'active');
+          await d.send(my, 'e_' + s.target, { tone: s.tone, label: '命中', dur: 520 });
+          d.set(s.target, 'good');
+        })();
+      }
+      const pick = seg({ options: SCENS.map((s, i) => ({ value: i, label: s.label })), value: 0, onChange: show });
+      el.append(stage({ bar: [pick], body: d.svg, foot }).el);
+      show(0);
+    }
+
+    /* Tab 3: 从 60% 拉到 95%+ 的工程调优动作 */
+    function tuneTab(el) {
+      el.append(
+        cards([
+          { icon: '📜', title: '1. Swagger 单源生成 + 每日拨测', tone: 'blue', html: '造数 CLI 不靠人手写维护，由 OpenAPI / Swagger 自动生成代码与校验规则；每天定时拨测核心造数链路，接口一改立刻报警，把「用例跑挂才发现造数过期」提前到提测前。' },
+          { icon: '💬', title: '2. 面向 Agent 重写「可操作报错」', tone: 'violet', html: '传统报错只吐 <code>500 Internal Error</code>，Agent 只能原地瞎猜。改造报错契约：明确返回<b>哪个字段错 + 合法枚举/格式是什么 + 推荐调用哪条前置命令</b>，让 Agent 1 轮自愈而非死循环。' },
+          { icon: '🗜️', title: '3. 精简返回 JSON + 轨迹治误选', tone: 'aqua', html: '接口原始响应动辄几百字段会把 Agent 上下文撑爆。CLI 默认只返回关键 ID、状态与摘要；每周统计 Agent 轨迹里的「工具误选 Top 5」，针对性改写命令命名与 <code>--help</code> 示例。' },
+          { icon: '🔐', title: '4. 幂等键 + 命名空间 + TTL 自动 GC', tone: 'orange', html: 'Agent 网络重试极易造出重复脏资源。所有写操作强制带幂等键、绑定独立命名空间与过期 TTL；即便脚本崩溃没走到 <code>finally</code>，后台定时 GC 也能兜底清场，保住 99%+ 环境自洁率。' },
+        ], 2));
+    }
+
+    return tabs(scope, [
+      { label: '📊 五维指标与故障诊断', render: kpiTab },
+      { label: '🧭 五大场景策略路由', render: routerTab },
+      { label: '🚀 成功率 60%→95% 调优清单', render: tuneTab },
+    ]);
+  }
+
   /* ============ 页面注册 ============ */
   Viz.register({
     id: 'datacli', group: 'ai', icon: '🧱',
@@ -905,6 +1195,16 @@
   .m-datacli .pager a { padding: 12px 14px; }
   .m-datacli .pager a.next { text-align: left; }
 }
+.m-datacli .dc-svg-box { overflow-x: auto; }
+.m-datacli .dc-kpi { padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--tone, var(--c-blue)); }
+.m-datacli .dc-kpi-v { font-family: var(--mono); font-size: 16px; font-weight: 750; color: var(--text); }
+.m-datacli .dc-kpi-l { font-size: 12.5px; font-weight: 650; color: var(--text-2); margin-top: 2px; }
+.m-datacli .dc-kpi-n { font-size: 12px; color: var(--text-3); margin-top: 2px; }
+.m-datacli .dc-mini-note { font-size: 13px; color: var(--text-2); padding: 9px 11px; border-radius: var(--radius-sm); background: var(--surface); border: 1px solid var(--border); }
+.m-datacli .dc-mini-note.on { border-left: 3px solid var(--c-violet); color: var(--text); }
+.m-datacli .dc-sl .slider { justify-content: space-between; }
+.m-datacli .dc-sl .slider input[type="range"] { flex: 1 1 100px; max-width: 170px; }
+:root[data-theme="dark"] .m-datacli .dg .eg .el { fill: var(--text); }
 `,
     render(body, scope) {
       body.append(
@@ -994,6 +1294,14 @@
               ['并发和重试安不安全', 'Agent 重试或死循环造脏数据、打爆接口', '写操作加幂等键防重、按用户/租户限流和设超时、删改命令支持 <code>--dry-run</code>'],
             ]))),
 
+        section('业界全景：大厂与开源社区怎么解「造数与任务构造」', { hint: '切换 5 种主流范式，看流程动画与适用边界' },
+          h('p', { html: '造数从来不是只有「写脚本」一条路。不同业务形态下，一线大厂和开源社区沉淀了五种互补范式——从契约推断、流量回放、原子数据工厂到容器沙箱与合规合成数据：' }),
+          industryDataAtlas(scope)),
+
+        section('怎么衡量与持续优化造数能力：指标实验室与策略路由', { hint: '五维指标诊断 · 五大场景策略路由 · 调优清单' },
+          h('p', { html: '造数底座建好之后，不能只看「快了多少」，必须同时盯住<b>首调成功率、原子复用率、工具误选率、环境自洁率、契约保鲜率</b>五个硬指标，并按场景选对造数武器：' }),
+          dataMetricsLab(scope)),
+
         section('考考你',
           quiz({ q: '跑一条带上游依赖的调度任务用例，请求里需要 project_id 和 upstream_task_id，最稳妥的做法是？', opts: [
             { t: '让大模型按平台 ID 格式自己编一个看起来很像的 ID', why: '这类属于引用型字段，平台数据库里根本没有这条记录，接口直接报 404 或无权限。' },
@@ -1009,11 +1317,16 @@
             { t: '他们觉得造数 CLI 太慢，宁愿自己在页面手工点', why: 'POC 数据链路已经从 5 人共 10 人日压到单人对话约 5 分 30 秒，效率不是阻碍。' },
             { t: '他们主要做 Agent 开发，改动在模型和 prompt，普通功能用例覆盖不了效果回归', ok: true, why: '确定性功能测试盖不住概率性的模型效果回归，这批同学需要接入评测集和 Skill 发布门禁，也是下一步的方向。' },
             { t: '因为测试助手只支持手动点按钮，流程里不好接入', why: '测试助手已经接入需求迭代流程，支持 IM 对话和节点流转自动触发，每版本调用 100+ 次。' },
+          ] }),
+          quiz({ q: '以下哪种场景最不适合只用「线上流量回放（如 AREX / repeater）」来解决造数，而应该走契约 Schema CLI 真实造数？', opts: [
+            { t: '存量读接口做版本重构回归，要覆盖海量线上复杂组合参数', why: '这恰恰是流量回放最擅长的场景：无侵入录制 + 子调用 Mock + 降噪即可低成本覆盖。' },
+            { t: '全新上线且带多步写操作依赖的业务链路，线上尚无流量且需验证真实落库', ok: true, why: '全新接口没有历史流量可录，且写链路必须验证真实下游状态落库，需要走 OpenAPI 契约 + 依赖拓扑 CLI 真实创建并回读验真。' },
+            { t: '老接口响应字段比对，排查字段缺失或序列化变更', why: '老接口响应 Diff 比对正是流量回放的经典强项。' },
           ] })),
 
         section('面试时 15 秒怎么说',
           callout('say', '开口先给结论和数', '「测试流程四阶段里最耗人的是第 ② 阶段造数。我从 0 到 1 负责 <b>测试助手</b>，把数据构造、任务构造等 <b>5 个核心 Skill</b> 封成 Schema 约束的 CLI 接进迭代流程，研发渗透率 <b>60%（24/40）</b>、每版本调用 <b>100+ 次</b>。客户 POC 数据链路过去 <b>5 人共 10 人日</b>手工搭，现在单人对话 1:1 复刻、Agent 执行只要约 <b>5 分 30 秒</b>。」'),
-          callout('pit', '别踩的坑', '别把「QA 需求渗透率 100%」和「测试助手研发渗透率 60%（24/40）」混成一个数；被追问为什么还有 40% 研发没用，直接讲清是做 Agent 开发的同学需要评测集而不是功能用例；也别顺口把测试助手降级成「抽空搞的小工具」，它是团队级测试助手，和业务质量保障互相反哺。')));
+          callout('pit', '别踩的坑', '别把「QA 需求渗透率 100%」和「测试助手研发渗透率 60%（24/40）」混成一个数；被追问为什么还有 40% 研发没用，直接讲清是做 Agent 开发的同学需要评测集而不是功能用例；被追问怎么持续运营造数底座时，主动亮出五维指标（首调成功率、原子复用率、工具误选率、自洁率、契约保鲜率）与「流量回放 vs Schema CLI vs 合成数据」的场景选型边界。')));
     },
   });
 })();
