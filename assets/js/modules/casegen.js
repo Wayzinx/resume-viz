@@ -971,6 +971,225 @@
     ]);
   }
 
+  /* ============ 12 落到具体业务怎么做：实操清单、7 招拉采纳率与人力 ROI 账本 ============ */
+  function businessRolloutLab(scope) {
+    /* Tab 1: 第 1 天到第 90 天业务落地实操 SOP */
+    function sopTab(el) {
+      const PHASES = [
+        {
+          id: 0, short: '第 1–2 周 · 摸底选点', badge: '净投入期（不省人）', tone: 'blue',
+          cost: '约 3–5 人日（一次性）', roles: '骨干 QA 2–3 pd + 测开 1–2 pd',
+          target: '跑清真实基线 + 揪出 Top 3 错因',
+          todos: [
+            '<b>选对第一块试验田：</b>挑迭代高频、规则相对明确、历史用例较齐的常规/接口模块；<b>避开</b>一次性活动页和最复杂的底层架构重构。',
+            '<b>拉 3–5 个近期历史需求跑盲测：</b>人工逐条标「直接用 / 轻改 / 大改 / 删 / 漏」，算清真实基线采纳率，别靠 1 个 Demo 拍脑袋乐观。',
+            '<b>做一次「错题聚类台账」：</b>把被删改的 50–100 条归成 4–5 类（需求没写清 / 缺业务隐含规则 / 粒度不对 / 重复不可测），定好下一步主攻项。',
+            '<b>定最小交付契约：</b>统一用例结构字段、颗粒度标准，并明确拉黑「页面正常显示 / 接口返回 200」类空断言。',
+          ],
+          pit: '还没摸清不采纳的真原因就埋头改 Prompt，或者直接把全业务线一刀切铺开，最容易两周后全员弃用。',
+        },
+        {
+          id: 1, short: '第 3–4 周 · 补齐三资产', badge: '采纳率 35%→65%', tone: 'violet',
+          cost: '约 6–10 人日 / 业务域（一次性）', roles: '资深 QA 4–6 pd + 测开 2–4 pd + PM 0.5 pd',
+          target: '补齐最缺上下文 + 上线两步交互',
+          todos: [
+            '<b>沉淀《业务模块规则卡片》：</b>把老员工脑子里的隐含规则、状态机、跨模块联动和资损红线浓缩成 1 模块 1 份精简 Markdown/YAML，按模块路径精确挂载（不是把几百页过时文档扔进向量库）。',
+            '<b>整理《历史线上漏测 CheckList》：</b>从近半年线上故障/逃逸 Bug 中提炼 20–50 条必查高危点，生成时强制交叉核对。',
+            '<b>攒 10–20 条正反例 Few-Shot：</b>挑本团队公认写得最好的 10 条用例配 10 条典型烂用例（标清错在哪），直接校准 AI 粒度与风格。',
+            '<b>交互改「测试点先行」+ PRD 最小准入：</b>AI 先吐轻量测试点让 QA 2 分钟增删定方向再展开；PRD 缺状态流转/边界/异常策略时，先生成澄清问题单反问 PM。',
+          ],
+          pit: '这一阶段是最脏最累的「还知识债期」，头 1–2 个迭代通常还看不出净省人，必须先和团队对齐预期。',
+        },
+        {
+          id: 2, short: '第 2–3 月 · 嵌流与飞轮', badge: '开始打平并回本', tone: 'aqua',
+          cost: '0.5–1 人日 / 周（持续运营）', roles: '业务 QA 轮值 0.5 pd/周 + 测开 0.2–0.5 pd/周',
+          target: '采纳率爬至 70%–85%，评审减负 40%+',
+          todos: [
+            '<b>把触发嵌进日常工单流：</b>需求评审通过自动生成草稿推到用例平台，省去 QA 到处复制粘贴文档和切窗口的摩擦成本。',
+            '<b>评审顺手打 4 个一键原因码：</b>点修改/删除时单选（改预期 / 改步骤 / 改参数 / 删冗余与不可测），零额外填表负担地积累反馈数据。',
+            '<b>上机器前置过滤：</b>自动拦截格式错、空断言、不存在字段以及与存量回归库高度重复的用例，把送到 QA 眼前的候选条数砍掉 30%–50%。',
+            '<b>每周固定半天 Badcase 复盘：</b>只盯本周删改 Top 5，直接把修法写回规则卡片、维度矩阵和反例库，形成周级迭代闭环。',
+          ],
+          pit: '如果靠「大家有空记得去补知识库」，两周就会没人维护；必须绑定轮值节奏和评审一键埋点。',
+        },
+        {
+          id: 3, short: '第 4 月+ · 稳态防腐化', badge: '持续净正 ROI', tone: 'good',
+          cost: '0.2–0.5 人日 / 周（低维护态）', roles: 'QA 审知识 Diff 0.2–0.3 pd/周 + 底座维护 0.2 pd/周',
+          target: '知识活水保鲜 + 指标稳在 75%–85%+',
+          todos: [
+            '<b>防知识库腐化（长期成败关键）：</b>绝不靠人肉发版后手动重写文档——PR 合入或 PRD 变更时，由 AI 自动生成业务规则卡片更新 Diff，QA 只花 5 分钟确认合入。',
+            '<b>沉淀 30–50 个历史需求黄金回归集：</b>每次调 Skill、改知识结构或换底层大模型，先跑离线回归集看采纳拟合度与漏项率，防止「修好 A 模块把 B 模块改崩」。',
+            '<b>只对真实高 ROI 域继续加码：</b>低频边缘业务保持轻量模板即可；只有日均生成量极大且前 3 阶段已打磨到瓶颈时，再评估是否用累积偏好对做垂类 SFT/DPO 微调。',
+          ],
+          pit: '业务发了 10 个版本，知识库还停在半年前——知识一过期，AI 立刻开始一本正经按旧逻辑写用例，采纳率断崖暴跌。',
+        },
+      ];
+
+      let cur = 0;
+      const box = h('div', { class: 'col' });
+      function show(i) {
+        cur = i;
+        const p = PHASES[i];
+        box.textContent = '';
+        box.append(
+          h('div', { class: 'grid c3' },
+            h('div', { class: 'cg-kpi tone-' + p.tone }, h('div', { class: 'cg-kpi-v' }, p.cost), h('div', { class: 'cg-kpi-l' }, '人力投入估算'), h('div', { class: 'cg-kpi-n' }, '行业典型业务域参考，按规模浮动')),
+            h('div', { class: 'cg-kpi tone-blue' }, h('div', { class: 'cg-kpi-v', style: { fontSize: '14px' } }, p.roles), h('div', { class: 'cg-kpi-l' }, '角色分工'), h('div', { class: 'cg-kpi-n' }, '谁来扛哪块活，不把锅全甩给测开')),
+            h('div', { class: 'cg-kpi tone-good' }, h('div', { class: 'cg-kpi-v', style: { fontSize: '14px' } }, p.target), h('div', { class: 'cg-kpi-l' }, '阶段验收目标'), h('div', { class: 'cg-kpi-n' }, p.badge))),
+          h('div', { class: 'card' },
+            h('h4', { style: { marginBottom: '8px' } }, '这一阶段具体要干的实事'),
+            h('div', { class: 'cg-steps' }, p.todos.map((t) => h('div', { html: '<span>' + t + '</span>' })))),
+          callout('warn', '这一阶段最容易踩的坑', p.pit));
+      }
+      const pick = seg({ options: PHASES.map((p) => ({ value: p.id, label: p.short })), value: 0, onChange: show });
+      el.append(
+        h('p', { class: 'small', style: { color: 'var(--text-2)', marginBottom: '10px' }, html: '把理论落成真正在业务线跑起来的 90 天推进节奏。<b>先说实话：前 2–4 周是还知识债的净投入期，通常不省人甚至更慢，第 2–3 个月才开始真正回本。</b>点四个阶段看具体动作和人力分工：' }),
+        h('div', { style: { marginBottom: '12px' } }, pick),
+        box);
+      show(0);
+    }
+
+    /* Tab 2: 拉采纳率的 7 个实操办法 + 人力账本 */
+    function methodsTab(el) {
+      el.append(
+        h('p', { class: 'small', style: { color: 'var(--text-2)', marginBottom: '10px' }, html: '采纳率卡在 30%–50% 时，按<b>性价比从高到低</b>有 7 个可落地的实操办法。不要一上来就干最重、最烧人力的那几招（估算人力按单个常规业务域参考）：' }),
+        h('div', { class: 'cg-scroll' }, table(['提升办法（按性价比排序）', '具体怎么干', '主治什么丢分项', '预期拉升', '一次性 / 持续人力', '性价比与建议'], [
+          ['<b>① 错题聚类 + 正反例 Few-Shot</b>', '抽 50–100 条删改用例归因，配 10 条本队黄金用例 + 10 条反面教材放进 Skill', '粒度太粗/太细、风格不贴团队、爱写废话断言', '+10~15 pp', '<b>1–2 pd</b> / 0.2 pd/周<br>（骨干 QA 为主）', '<b class="cg-good">★★★★★ 必做第 1 招</b><br>成本最低、当天见效'],
+          ['<b>② 测试点先行 + 需求分级</b>', '先出轻量测试点让 QA 2 分钟勾改再展开；砍掉一次性活动/超复杂架构直出', '方向跑偏、一口吐 200 条改到崩溃', '+10~20 pp', '<b>2–4 pd</b> / 几乎 0<br>（测开改交互）', '<b class="cg-good">★★★★★ 最高杠杆</b><br>改交互比改模型划算 10 倍'],
+          ['<b>③ PRD 最小准入 + 反问澄清</b>', '定状态机/阈值/异常 4 项必填；缺项先吐澄清问题单给 PM 补全再生成', '需求未定义、AI 瞎猜预期导致的返工', '+10~15 pp', '<b>1–2 pd</b> / 0.1 pd/需求<br>（QA + PM 对齐）', '<b class="cg-good">★★★★★ 源头止损</b><br>防垃圾进垃圾出'],
+          ['<b>④ 精简业务规则卡片 + 漏测库</b>', '1 模块 1 份活规则卡 + 历史故障 CheckList，按模块/接口精确加载（不堆大杂烩 RAG）', 'B 端隐含语义缺失、跨模块串联漏测', '+15~25 pp', '<b>5–12 pd</b> / 0.3–0.5 pd/周<br>（<b>最吃资深 QA 人力</b>）', '<b class="cg-warn">★★★★ 破 55% 墙核心</b><br>只给高频核心域建，低频域别建'],
+          ['<b>⑤ 机器前置去重与断言拦截</b>', '脚本硬拦空断言/缺必填/不存在接口，语义比对存量回归库自动去重', '重复用例多、已有通用能力反复生成、评审疲劳', '+8~15 pp<br>评审省 40%', '<b>5–10 pd</b> / 0.2 pd/周<br>（测开建设）', '<b class="cg-warn">★★★★ 规模化必备</b><br>用例量大了再上最划算'],
+          ['<b>⑥ 一键原因码 + 周度 Badcase 复盘</b>', '评审修改顺手点 4 类原因码，每周半天把 Top 5 坏例写回规则和反例库', '采纳率停滞不前、同类错反复犯', '持续 +3~5 pp/月', '<b>3–5 pd</b> / 0.5 pd/周<br>（测开埋点 + QA 轮值）', '<b class="cg-warn">★★★★ 长跑飞轮</b><br>靠机制而非个人自觉'],
+          ['<b>⑦ 垂类模型微调（SFT / DPO）</b>', '攒千级「AI 原稿→资深 QA 终稿」偏好对微调 LoRA + 建离线回归评测集', '前 6 招已做满仍卡 70–75% 风格瓶颈', '+5~12 pp', '<b>15–30+ pd</b> / 2–5 pd/月<br>（算法 + 测开 + 算力）', '<b class="cg-bad">★★ 中小团队慎入</b><br>上下文没齐前训模型纯烧人'],
+        ])),
+        callout('idea', '如何防止「知识维护人力反超省下来的人力」？', '三条实战铁律：<b>① 只建高频核心域</b>（月需求 <3 个的边缘系统别建重知识库）；<b>② 规则卡片写「人脑里的隐含约定和坑」不抄 PRD</b>（1 个模块控制在 1–2 页以内，越厚越烂尾）；<b>③ 维护动作嵌入代码/需求变更流</b>（由 AI 读 PR/PRD Diff 自动起草规则更新，QA 只审 Diff，把维护压到每周 0.2–0.3 人日）。'));
+    }
+
+    /* Tab 3: 业务落地人力 ROI 模拟器 */
+    function roiTab(el) {
+      const PRESETS = {
+        high: { label: '🚀 高频常规/接口业务（月 12 需求）', reqs: 12, pdPerReq: 1.2, baseAdopt: 42, desc: '规则较清晰、迭代高频、接口与常规功能为主，最容易跑出正 ROI。' },
+        b2b: { label: '🧩 复杂 B 端核心业务（月 8 需求）', reqs: 8, pdPerReq: 2.0, baseAdopt: 28, desc: '隐含规则多、跨模块联动强，必须靠业务规则卡片+周复盘才能破 55% 墙。' },
+        low: { label: '🌱 低频边缘/活动业务（月 2 需求）', reqs: 2, pdPerReq: 0.6, baseAdopt: 40, desc: '需求少且多为一次性逻辑，重投入建库或微调极易「为了省 2 天写了 10 天文档」。' },
+      };
+      const ACTS = [
+        { id: 'fewshot', on: true, name: '① 错题归因 + 正反例 Few-Shot', initPd: 2, maintMo: 0.8, dAdopt: 12, saveBoost: 0.08, tone: 'blue' },
+        { id: 'twostep', on: true, name: '② 测试点先行 + 需求分级', initPd: 3, maintMo: 0.2, dAdopt: 14, saveBoost: 0.12, tone: 'aqua' },
+        { id: 'prdgate', on: false, name: '③ PRD 最小准入 + 反问澄清', initPd: 1.5, maintMo: 0.4, dAdopt: 11, saveBoost: 0.08, tone: 'violet' },
+        { id: 'kbcard', on: false, name: '④ 精简业务规则卡 + 漏测库', initPd: 8, maintMo: 1.6, dAdopt: 18, saveBoost: 0.14, tone: 'orange' },
+        { id: 'prefilter', on: false, name: '⑤ 机器前置去重与空断言拦截', initPd: 7, maintMo: 0.8, dAdopt: 10, saveBoost: 0.10, tone: 'magenta' },
+        { id: 'flywheel', on: false, name: '⑥ 评审原因码 + 周度 Badcase 复盘', initPd: 4, maintMo: 2.0, dAdopt: 9, saveBoost: 0.08, tone: 'good' },
+        { id: 'sft', on: false, name: '⑦ 垂类模型微调（SFT / DPO）', initPd: 24, maintMo: 4.0, dAdopt: 8, saveBoost: 0.05, tone: 'bad' },
+      ];
+
+      let presetKey = 'high';
+      const listBox = h('div', { class: 'col' });
+      const mBox = h('div', { class: 'grid c2' });
+      const barBox = h('div', { class: 'col' });
+      const verdict = h('div', { class: 'cg-verdict' });
+
+      function paint() {
+        const p = PRESETS[presetKey];
+        let initPd = 0, maintMo = 0, adopt = p.baseAdopt, saveRatio = 0.08;
+        const hasKb = ACTS.find((x) => x.id === 'kbcard').on;
+        const hasSft = ACTS.find((x) => x.id === 'sft').on;
+
+        listBox.textContent = '';
+        ACTS.forEach((a) => {
+          if (a.on) {
+            initPd += a.initPd;
+            maintMo += a.maintMo;
+            // B端缺规则卡时其它办法边际收益略降；没知识库就微调收益折半
+            let da = a.dAdopt;
+            if (a.id === 'sft' && !hasKb) da = Math.round(da * 0.4);
+            if (presetKey === 'b2b' && a.id === 'kbcard') da += 6;
+            adopt += da;
+            saveRatio += a.saveBoost;
+          }
+          listBox.appendChild(h('button', {
+            type: 'button',
+            class: 'cg-lever tone-' + a.tone + (a.on ? ' on' : ''),
+            onclick: () => { a.on = !a.on; paint(); },
+          },
+          h('div', { class: 'cg-lever-t' }, (a.on ? '✅ ' : '○ ') + a.name),
+          h('div', { class: 'cg-lever-s mono' }, '冷启动 ' + a.initPd + ' pd · 维护 ' + a.maintMo + ' pd/月 · 采纳约 +' + a.dAdopt + 'pp')));
+        });
+
+        adopt = Math.min(90, adopt);
+        // 采纳率低于 50% 时改用例开销抵消大部分提效
+        const effMult = adopt < 45 ? 0.25 : adopt < 60 ? 0.6 : adopt < 75 ? 0.85 : 1.0;
+        const manualMo = p.reqs * p.pdPerReq;
+        const grossSaveMo = manualMo * Math.min(0.68, saveRatio) * effMult;
+        const netSaveMo = grossSaveMo - maintMo;
+        const net6Mo = netSaveMo * 6 - initPd;
+        const payback = netSaveMo > 0.05 ? (initPd / netSaveMo) : Infinity;
+
+        mBox.textContent = '';
+        [
+          ['预估可用采纳率', adopt + '%', '起点 ' + p.baseAdopt + '%（演示估算）', adopt >= 75 ? 'good' : adopt >= 55 ? 'warn' : 'bad'],
+          ['一次性 / 月维护投入', initPd.toFixed(1) + ' pd / ' + maintMo.toFixed(1) + ' pd', '冷启动人日 / 每月维护人日', initPd > 20 ? 'warn' : 'blue'],
+          ['每月真净省人力', (netSaveMo >= 0 ? '+' : '') + netSaveMo.toFixed(1) + ' pd/月', '毛省 ' + grossSaveMo.toFixed(1) + ' − 维护 ' + maintMo.toFixed(1) + '（原手工 ' + manualMo.toFixed(1) + ' pd/月）', netSaveMo > 1 ? 'good' : netSaveMo > 0 ? 'warn' : 'bad'],
+          ['回本周期 / 6 月净账', isFinite(payback) ? payback.toFixed(1) + ' 个月' : '回不了本', '6 个月累计净账：' + (net6Mo >= 0 ? '+' : '') + net6Mo.toFixed(1) + ' pd', net6Mo > 5 ? 'good' : net6Mo > 0 ? 'warn' : 'bad'],
+        ].forEach(([l, v, n, tone]) => {
+          mBox.appendChild(h('div', { class: 'metric tone-' + tone }, h('div', { class: 'mv', style: { fontSize: '20px' } }, v), h('div', { class: 'ml' }, l), h('div', { class: 'mn' }, n)));
+        });
+
+        barBox.textContent = '';
+        const maxBar = Math.max(manualMo, initPd, Math.abs(net6Mo), 10);
+        [
+          ['原每月手工写用例耗时', manualMo, ' pd/月', 'gray'],
+          ['每月毛省人力（扣除人审改写）', grossSaveMo, ' pd/月', 'aqua'],
+          ['每月维护开销（规则+复盘+算力）', maintMo, ' pd/月', maintMo > grossSaveMo ? 'bad' : 'orange'],
+        ].forEach(([lab, val, u, tone]) => {
+          barBox.appendChild(h('div', { class: 'cg-pbar tone-' + tone },
+            h('div', { class: 'cg-pbar-h' }, h('span', null, lab), h('b', { class: 'mono' }, val.toFixed(1) + u)),
+            h('div', { class: 'cg-pbar-t' }, h('i', { style: { width: Math.min(100, (val / maxBar) * 100).toFixed(1) + '%' } }))));
+        });
+
+        if (hasSft && !hasKb) {
+          verdict.className = 'cg-verdict bad';
+          verdict.innerHTML = '<b>🚨 经典反模式：业务规则卡片还没建，就投 24 人日去做模型微调！</b>上下文没到位前训模型收益极低，还把过时口径焊进权重。关掉 ⑦，先把 ①–④ 做扎实。';
+        } else if (net6Mo <= 0) {
+          verdict.className = 'cg-verdict bad';
+          verdict.innerHTML = '<b>⚠️ 6 个月净亏 ' + Math.abs(net6Mo).toFixed(1) + ' 人日！</b>典型「为了省 2 天写了 10 天文档」。' + (presetKey === 'low' ? '低频边缘业务需求量太小，<b>只开 ①②③ 轻量组合</b>就够，绝不要建重知识库或微调！' : '当前维护或一次性投入太重，去掉重投入项或先扩大覆盖的需求频次。');
+        } else if (payback <= 2.5) {
+          verdict.className = 'cg-verdict good';
+          verdict.innerHTML = '<b>✅ 高 ROI 健康方案：约 ' + payback.toFixed(1) + ' 个月回本，半年净赚 ' + net6Mo.toFixed(1) + ' 人日！</b>' + p.desc;
+        } else {
+          verdict.className = 'cg-verdict warn';
+          verdict.innerHTML = '<b>⚖️ 慢回本方案（约 ' + payback.toFixed(1) + ' 个月回本，半年净赚 ' + net6Mo.toFixed(1) + ' 人日）：</b>' + p.desc + ' 建议优先保留前 4 项高杠杆动作，压低每月持续维护工时。';
+        }
+      }
+
+      const sw = seg({
+        options: Object.keys(PRESETS).map((k) => ({ value: k, label: PRESETS[k].label })),
+        value: 'high',
+        onChange: (v) => {
+          presetKey = v;
+          // 切场景给一组合理默认开关方便对比
+          ACTS.forEach((a) => {
+            a.on = v === 'low' ? (a.id === 'fewshot' || a.id === 'twostep')
+              : v === 'b2b' ? (a.id === 'fewshot' || a.id === 'twostep' || a.id === 'prdgate' || a.id === 'kbcard')
+                : (a.id === 'fewshot' || a.id === 'twostep' || a.id === 'prdgate' || a.id === 'kbcard' || a.id === 'prefilter');
+          });
+          paint();
+        },
+      });
+
+      el.append(
+        h('p', { class: 'small', style: { color: 'var(--text-2)', marginBottom: '10px' }, html: '<b>算清真人力账（演示估算模型）：</b>切换不同业务形态，再勾选想投入的提效办法，看看冷启动一次性人日、每月维护成本、回本周期以及会不会「越优化越亏本」：' }),
+        h('div', { style: { marginBottom: '12px' } }, sw),
+        h('div', { class: 'grid c2 cg-top' }, listBox, h('div', { class: 'card col' }, mBox, barBox, verdict)));
+      paint();
+    }
+
+    return tabs(scope, [
+      { label: '📋 90 天业务落地实操清单', render: sopTab },
+      { label: '🧰 拉采纳率的 7 招与人力账', render: methodsTab },
+      { label: '💰 业务落地人力 ROI 计算器', render: roiTab },
+    ]);
+  }
+
   /* ============ 页面 ============ */
   Viz.register({
     id: 'casegen', group: 'ai', icon: '📝',
@@ -1124,6 +1343,9 @@
 :root[data-theme="dark"] .m-casegen .dg .nd .sb { fill: var(--text-2); }
 :root[data-theme="dark"] .m-casegen .dg .eg .el { fill: var(--text); }
 :root[data-theme="dark"] .m-casegen .dg .bdg rect { fill: color-mix(in srgb, var(--tone, var(--text)) 78%, var(--bg)); }
+.m-casegen .cg-good { color: var(--good); }
+.m-casegen .cg-warn { color: var(--c-orange); }
+.m-casegen .cg-bad { color: var(--bad); }
 @media (max-width: 820px) { .m-casegen .cg-g6 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 `,
     render(body, scope) {
@@ -1231,6 +1453,10 @@
           h('p', { html: '衡量 AI 用例生成绝不能只报一个模糊的「采纳率」。下面三个互动实验室把行业里最容易踩的<b>分母混用、55% 撞墙、空断言刷分</b>全部拆开，动手调一调就能看清每个提升动作到底撬动哪一层指标：' }),
           caseGenMetricsLab(scope)),
 
+        section('落到具体业务怎么做：90 天实操清单、拉采纳率的 7 招与人力 ROI 账', { hint: '90 天落地节奏 · 7 招人力性价比表 · 业务 ROI 计算器' },
+          h('p', { html: '抛开概念，真把 AI 用例生成落到一个具体业务线里，最现实的三个问题是：<b>第 1 天先干啥？采纳率卡在 40% 到底有哪些接地气的拉升办法？这些办法要吃掉多少 QA / 测开人力、多久才能回本？</b>下面直接算清真账：' }),
+          businessRolloutLab(scope)),
+
         section('考考你',
           quiz({ q: '全新接口，线上没有任何样本，其中一个字段的枚举值契约还没定。AI 该怎么写这条用例？', opts: [
             { t: '参考隔壁相似接口的枚举，先填一个跑跑看', why: '这正是要禁止的：拿相邻接口猜请求。脚本会顺利生成，然后一跑就 400，或者更糟，碰巧跑通。' },
@@ -1256,11 +1482,16 @@
             { t: 'AI 生成的用例已经完美无缺，只是线上故障太刁钻', why: '98%–100% 的超高采纳率反而是最典型的异常信号，绝不能直接当成完美。' },
             { t: '存在口径注水或评审失灵：比如把大幅重写算进采纳、存在性空断言过多、或人审变成橡皮图章', ok: true, why: '必须配套分母纪律（直接采纳/轻改/重写严格分开）和反刷分监控（空断言占比、评审耗时异常、北极星看真实缺陷检出率）。' },
             { t: '说明用例还写得不够多，应该把生成条数翻倍', why: 'Google 大规模 CI 数据表明历史用例仅 1.23% 真正抓到过 Bug；低质量扩量只会把评审疲劳和维护噪声翻倍。' },
+          ] }),
+          quiz({ q: '接手一条新业务线推 AI 用例生成，目前采纳率只有 38%，团队人力紧张，第一步性价比最高的动作是？', opts: [
+            { t: '立刻投 20 人日收集数据微调一个业务专属大模型', why: '上下文和交互还没理顺就微调模型，人力最重、边际收益最低，还容易把过时逻辑焊进模型。' },
+            { t: '先把全公司几百篇历史文档一股脑导入向量库做 RAG', why: '过时文档和跨域规则混在一起检索只会制造「跨业务串味」，既耗人力清洗又拉低准确率。' },
+            { t: '抽 50–100 条被删改用例做错题聚类，配 10 组正反例 Few-Shot + 改成「测试点先行」两步交互 + PRD 缺项反问', ok: true, why: '这三招合计只要 4–7 人日，几乎零持续维护成本，就能先干掉 70% 的格式、粒度和需求缺项丢分，把采纳率快速拉到 60%+，再决定是否为高频核心域沉淀规则卡片。' },
           ] })),
 
         section('面试时 15 秒怎么说',
           callout('say', '开口先给结论和数', '「用例生成我做成了 Skill，输入是冻结的需求、技术方案、接口契约，加上知识库。最硬的数是试点需求的评审台账：AI 交了 <b>230 条</b>，保留 118、修订 61、删除 51，资深测试另补 15 条。删的主要是构造不出来、该归专项和重复，补的全是跨模块串联和隐含语义，所以我把这两类反解进了维度矩阵。全新接口没有样本，就把入参来源从线上流量换成契约，没定的字段打占位符，不让 AI 猜。」'),
-          callout('pit', '别踩的坑', '被问「全新接口」时先把限定条件说回去，别答成「去线上捞流量」。采纳率不要随口报一个百分比：不同需求类型差别很大，而且「不改直接用」「留加轻改」和「含重写」是完全不同的口径，必须附分子分母；同时说明自己懂业界怎么破 55% 采纳墙——靠五源上下文准入、机器前置闸门和负样本回流，而不是盲目换模型。')));
+          callout('pit', '别踩的坑', '被问「全新接口」时先把限定条件说回去，别答成「去线上捞流量」。采纳率不要随口报一个百分比：不同需求类型差别很大，而且「不改直接用」「留加轻改」和「含重写」是完全不同的口径，必须附分子分母；被追问落到业务采纳率低怎么拉升、会不会反增人力时，按性价比排序讲清「错题聚类+正反例 → 测试点先行 → PRD 反问 → 精简规则卡 → 机器去重 → 周复盘飞轮」，并诚实点出前 2–4 周冷启动是净投入期、只给高频核心域建重知识库、靠 PR Diff 自动更新防知识腐化。')));
     },
   });
 })();
