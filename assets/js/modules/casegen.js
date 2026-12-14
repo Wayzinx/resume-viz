@@ -489,6 +489,186 @@
     return st.el;
   }
 
+  /* ============ 05B 从 39% 到 86%：做了什么把准确率与采纳率拉上去 ============ */
+  function liftWaterfallStage(scope) {
+    /* Tab 1: 本项目 230 条试点台账 + 5 项工程动作实算跃迁 */
+    function projectLiftTab(el, sc) {
+      const STEPS = [
+        {
+          k: 'raw', lab: '0 · 裸模型盲跑', rate: 36, denom: '示意基线（行业裸跑 30–40%）', tone: 'bad',
+          keep: 20, rev: 16, del: 64, miss: 28,
+          act: '一句话需求 + 单会话连写 300 条，既无业务知识也无校验门禁',
+          gain: '写到后面长上下文幻觉频发、编造接口字段与预期，删除率超 60%，人审改到崩溃。',
+        },
+        {
+          k: 'chunk', lab: '① 拆小会话 + 编号契约', rate: 48, denom: '止住长上下文幻觉', tone: 'orange',
+          keep: 28, rev: 20, del: 52, miss: 22,
+          act: '单会话只写 ~10 条，所有会话共用同一份 feature_id 契约，汇总去重',
+          gain: '消灭后半段编造字段与口径漂移；每个功能点正反可追溯，漏项一眼可查。',
+        },
+        {
+          k: 'kb', lab: '② 挂三类知识底座', rate: 62, denom: 'LLM-Wiki + CodeGraph + 查库真参', tone: 'warn',
+          keep: 38, rev: 24, del: 38, miss: 16,
+          act: '业务口径翻 Wiki、改动影响查 CodeGraph、环境真实 ID 查库/调接口现拿，不许猜',
+          gain: '干掉「脱离业务瞎编参数」的主丢分项，用例从泛泛而谈变成贴合真实环境。',
+        },
+        {
+          k: 'matrix', lab: '③ 测试点先行 + 8 维矩阵', rate: 71, denom: '漏项率压至 7.7%（15/194）', tone: 'blue',
+          keep: 45, rev: 26, del: 29, miss: 8,
+          act: '先拆轻量测试点核对范围，再按「正向/边界/异常/并发/幂等/权限/串联/历史缺陷」逐格展开',
+          gain: '把资深测试经验反解为矩阵列，试点最终仅漏 15 条（7.7%），计划贡献率达 92.3%（179/194）。',
+        },
+        {
+          k: 'pilot', lab: '④ 双道自检 + 契约占位（试点实测）', rate: 77.8, denom: '真实台账：179 / 230（直留 51.3% + 修订 26.5%）', tone: 'aqua',
+          keep: 51.3, rev: 26.5, del: 22.2, miss: 7.7, real: true,
+          act: '脚本校验器拦格式/空断言 + 独立 Review Agent 查漏 + 新接口未定字段打占位符禁盲猜',
+          gain: '送审 230 条里 0 条格式错、保留 118（51.3%）+ 修订 61（26.5%）= 77.8% 可用；同步把新接口 400 返工前置拦截。',
+        },
+        {
+          k: 'gate', lab: '⑤ 门禁前拦 26 条纯废用例（实账推演）', rate: 87.7, denom: '剔除 12 重复 + 10 已有能力 + 4 需求未定义 → 179 / 204', tone: 'good',
+          keep: 57.8, rev: 29.9, del: 12.3, miss: 7.7,
+          act: '把删掉 51 条里的 26 条纯噪声（重复 12 + 已有通用能力 10 + 需求未定义 4）拦在人审之前',
+          gain: '同批 179 条有效用例不变，送审分母由 230 压到 204，可用采纳率直跃 87.7%，人审负荷立降 11.3%（余下 25 条分流人工/专项台账）。',
+        },
+      ];
+      let cur = 4;
+      const pills = h('div', { class: 'cg-wf-pills' });
+      const stack = h('div', { class: 'cg-stack' });
+      const kpis = h('div', { class: 'grid c4' });
+      const detail = h('div', { class: 'cg-verdict' });
+      const btns = STEPS.map((s, i) => {
+        const b = h('button', { type: 'button', class: 'cg-wf-btn tone-' + s.tone, onclick: () => { cur = i; paint(); } },
+          h('b', null, s.lab),
+          h('span', { class: 'mono' }, s.rate + '%'));
+        pills.appendChild(b);
+        return b;
+      });
+
+      function paint() {
+        const s = STEPS[cur];
+        btns.forEach((b, i) => b.classList.toggle('on', i === cur));
+        stack.textContent = '';
+        [
+          ['直接保留', s.keep, 'good'],
+          ['修订后用', s.rev, 'warn'],
+          ['评审删除', s.del, 'bad'],
+        ].forEach(([l, v, t]) => {
+          stack.appendChild(h('div', { class: 'cg-seg tone-' + t, style: { width: v + '%' }, title: l + ' ' + v + '%' },
+            v >= 18 ? h('span', { class: 'cg-seg-l' }, l + ' ') : null,
+            h('span', null, v + '%')));
+        });
+        kpis.textContent = '';
+        [
+          ['可用采纳率（留+改）', s.rate + '%', s.real ? '179 / 230 真实台账' : s.denom, s.tone],
+          ['直接保留率（免改）', s.keep + '%', s.real ? '118 / 230 条' : '逐阶抬升示意', s.keep >= 50 ? 'good' : 'blue'],
+          ['送审删除率（噪声）', s.del + '%', s.real ? '51 / 230 条' : '越低越不费人眼', s.del <= 20 ? 'good' : s.del <= 30 ? 'warn' : 'bad'],
+          ['关键场景遗漏率', s.miss + '%', s.real ? '15 / 194（测试计划贡献 92.3%）' : '人补 / 终稿用例', s.miss <= 10 ? 'good' : 'orange'],
+        ].forEach(([l, v, n, tone]) => {
+          kpis.appendChild(h('div', { class: 'cg-kpi tone-' + tone }, h('div', { class: 'cg-kpi-v' }, v), h('div', { class: 'cg-kpi-l' }, l), h('div', { class: 'cg-kpi-n' }, n)));
+        });
+        detail.className = 'cg-verdict ' + (s.tone === 'bad' ? 'bad' : s.tone === 'good' || s.tone === 'aqua' ? 'good' : 'warn');
+        detail.innerHTML = '<b>这一步做了什么：</b>' + s.act + '<br><b>带来的变化：</b>' + s.gain;
+      }
+
+      el.append(
+        h('div', { class: 'row', style: { marginBottom: '8px' } },
+          h('span', { class: 'small', style: { color: 'var(--text-2)' } }, '点击每一步看「做了哪件具体工程动作 → 采纳率 / 噪声率 / 漏项率怎么变」：'),
+          h('span', { class: 'grow' }),
+          chip('步骤 ④ 为真实台账 · 前三步为归因推演 · ⑤ 为实账测算', 'gray')),
+        pills,
+        h('div', { class: 'cg-tl', style: { marginTop: '10px' } }, '送审候选构成条（绿=直接保留 · 黄=修订后用 · 红=删除噪声）'),
+        stack,
+        h('div', { style: { marginTop: '10px' } }, kpis),
+        h('div', { style: { marginTop: '10px' } }, detail));
+      paint();
+    }
+
+    /* Tab 2: 团队生产大盘突破 60% 瓶颈实测（66.3% → 86% 采纳 / 30% → 85.13% 渗透） */
+    function prodBreakthroughTab(el, sc) {
+      let mode = 'new', run = null;
+      const svgBox = h('div', { class: 'cg-svg-box' });
+      const msg = h('div', { class: 'cg-verdict' });
+
+      function draw() {
+        if (run) run.dispose();
+        const my = run = sc.child();
+        svgBox.textContent = '';
+        const d = diagram({ w: 920, h: 218 });
+        if (mode === 'old') {
+          d.node('n0', { x: 100, y: 98, w: 158, h: 64, label: '纯文本 PRD 输入', sub: 'PRD 提供率仅 24.9%\n截图需求被丢弃', icon: '📄', tone: 'gray' });
+          d.node('n1', { x: 340, y: 98, w: 168, h: 64, label: '统一知识库混召回', sub: '跨业务术语串味\nRAG 幻觉放大', icon: '🌫️', tone: 'orange' });
+          d.node('n2', { x: 584, y: 98, w: 168, h: 64, label: '一步直出脑图用例', sub: '理解与生成抢上下文\n漏边界/异常/联动', icon: '⚡', tone: 'red' });
+          d.node('n3', { x: 824, y: 98, w: 154, h: 64, label: '卡在 60%–66.3%', sub: '需求渗透率仅 30%', icon: '🧱', tone: 'bad' });
+          d.edge('e0', 'n0', 'n1', { label: '信息不全', labelDy: 16 });
+          d.edge('e1', 'n1', 'n2', { label: '混入噪声', labelDy: 16 });
+          d.edge('e2', 'n2', 'n3', { label: '主流程触顶', labelDy: 16 });
+          d.badge('n3', '采纳卡死', 'red');
+          svgBox.appendChild(d.svg);
+          msg.className = 'cg-verdict bad';
+          msg.innerHTML = '<b>旧链路为什么卡在 ~60%–66.3%？</b>四个硬病根：① 跨业务混在统一知识库召回串味；② 需求进来直接生成、理解与生成抢上下文；③ 真实业务 PRD 提供率仅 <b>24.9%</b>，大量红框图/群截图读不了；④ 套件型产品上下游多，边界/异常/联动场景严重缺位。';
+          loop(my, async () => {
+            d.set(['n0', 'n1', 'n2', 'n3'], '');
+            for (let i = 0; i < 3; i++) {
+              d.set('n' + i, 'active');
+              await d.send(my, 'e' + i, { tone: ['gray', 'orange', 'red'][i], r: 7, dur: 500 });
+            }
+            d.set('n3', 'bad');
+            await my.sleep(1000);
+          }, 260);
+        } else {
+          d.node('n0', { x: 96, y: 98, w: 154, h: 66, label: '多模态需求输入', sub: 'PRD/一句话/红框图\nFigma/群截图全解析', icon: '🖼️', tone: 'blue' });
+          d.node('n1', { x: 326, y: 98, w: 164, h: 66, label: '① 需求理解前置', sub: '先拆测试范围分析\n拆开「测什么/怎么测」', icon: '🧭', tone: 'aqua' });
+          d.node('n2', { x: 572, y: 54, w: 184, h: 50, label: '② 垂类业务知识隔离', sub: '只在本业务专属空间召回', icon: '🗂️', tone: 'violet' });
+          d.node('n3', { x: 572, y: 146, w: 184, h: 50, label: '③ 历史缺陷边界库', sub: '置信度>0.9 · 边界/异常/联动', icon: '🛡️', tone: 'orange' });
+          d.node('n4', { x: 826, y: 98, w: 150, h: 66, label: '86% 采纳 · 85% 渗透', sub: '结构化输出初稿\n嵌入工单流触发', icon: '🚀', tone: 'good' });
+          d.edge('e0', 'n0', 'n1', { label: '多模态提炼', labelDy: 16 });
+          d.edge('e1a', 'n1', 'n2', { fromOff: -12, label: '按模块路由', labelDy: -13 });
+          d.edge('e1b', 'n1', 'n3', { fromOff: 12, label: '风险要点', labelDy: 15 });
+          d.edge('e2a', 'n2', 'n4', { toOff: -12, label: '精准注入', labelDy: -13 });
+          d.edge('e2b', 'n3', 'n4', { toOff: 12, label: '补齐风险', labelDy: 15 });
+          d.badge('n4', '采纳 +19.7pp', 'good');
+          svgBox.appendChild(d.svg);
+          msg.className = 'cg-verdict good';
+          msg.innerHTML = '<b>四处定向改造后实测跃迁：</b>① 多模态截图解析 + 理解前置把碎片需求拉进链路，<b>需求渗透率 30% → 85.13%（+55.13pp）</b>；② 垂类隔离 + 从历史缺陷按「触发条件/影响面/复现路径」抽出的边界/异常/联动问答对（按产品+模块过滤后语义匹配），把<b>采纳率从 66.3% 推至 86%（+19.7pp）</b>！';
+          loop(my, async () => {
+            d.set(['n0', 'n1', 'n2', 'n3', 'n4'], '');
+            d.set('n0', 'active');
+            await d.send(my, 'e0', { tone: 'blue', r: 7, dur: 480 });
+            d.set('n1', 'hot');
+            d.send(my, 'e1a', { tone: 'violet', r: 7, dur: 480 });
+            await d.send(my, 'e1b', { tone: 'orange', r: 7, dur: 480 });
+            d.set(['n2', 'n3'], 'active');
+            d.send(my, 'e2a', { tone: 'violet', r: 7, dur: 480 });
+            await d.send(my, 'e2b', { tone: 'orange', r: 7, dur: 480 });
+            d.set('n4', 'good');
+            await my.sleep(1000);
+          }, 260);
+        }
+      }
+
+      el.append(
+        h('div', { class: 'row', style: { marginBottom: '10px' } },
+          seg({ options: [{ value: 'old', label: '🔴 旧链路（卡 66.3%）' }, { value: 'new', label: '🟢 改造后（实测 86%）' }], value: 'new', onChange: (v) => { mode = v; draw(); } }),
+          h('span', { class: 'grow' }),
+          chip('数据平台 QA 团队生产实测口径', 'aqua')),
+        svgBox,
+        h('div', { style: { marginTop: '10px' } }, msg),
+        h('div', { style: { marginTop: '12px' } }, bars(sc, { max: 100, items: [
+          { label: 'AI 手工用例采纳率 · 改造前 Q1 基线', value: 66.3, display: '66.3%', note: '仅靠统一召回与主流程覆盖触顶', tone: 'gray' },
+          { label: 'AI 手工用例采纳率 · 改造后实测', value: 86, display: '86.0%（+19.7pp）', note: '垂类隔离 + 理解前置 + 边界/异常/联动知识库', tone: 'good' },
+          { label: 'AI 需求渗透率 · 改造前 Q1 基线', value: 30, display: '30.0%', note: '真实业务 PRD 提供率仅 24.9%', tone: 'gray' },
+          { label: 'AI 需求渗透率 · 改造后实测', value: 85.13, display: '85.13%（+55.13pp）', note: '多模态识别红框图/群截图 + 嵌入工单流触发', tone: 'aqua' },
+        ] })),
+        h('div', { class: 'cg-mini-note', style: { marginTop: '8px' }, html: '<b>⚠️ 同步如实讲局限：</b>① 业务垂类知识需防陈旧腐化；② 复杂密集表格截图仍需人工抽检；③ 理解阶段拆偏会带偏整批用例；④ 初期缺陷少的新业务要先“养”一段时间数据。' }));
+      draw();
+    }
+
+    return tabs(scope, [
+      { label: '📈 试点台账跃迁：5 步工程动作拆解', render: projectLiftTab },
+      { label: '🚀 生产实测：66.3% → 86% 破壁改造', render: prodBreakthroughTab },
+    ]);
+  }
+
   /* ============ 06 动手试试：全新接口，字段怎么造入参 ============ */
   function fieldLab(scope) {
     const F = [
@@ -580,7 +760,7 @@
     return st.el;
   }
 
-  /* ============ 10 业界全景：一线大厂与开源社区怎么做 AI 用例生成 ============ */
+  /* ============ 10 业界全景：国内外大厂与 GitHub 开源怎么拉高采纳率与准确率 ============ */
   function industryCaseGenAtlas(scope) {
     function renderScene(sc, box, it) {
       box.textContent = '';
@@ -606,16 +786,16 @@
           d.set(ids, '');
           if (it.badges) it.badges.forEach(([idx, txt, tone]) => d.badge('n' + idx, txt, tone));
           d.set('n0', 'active');
-          await d.send(sc, 'e0', { tone: it.nodes[0].tone || 'blue', dur: 500 });
+          await d.send(sc, 'e0', { tone: it.nodes[0].tone || 'blue', r: 7, dur: 500 });
           d.set('n1', 'hot');
           await sc.sleep(180);
-          d.send(sc, 'e1a', { tone: it.nodes[2].tone || 'aqua', dur: 500 });
-          await d.send(sc, 'e1b', { tone: it.nodes[3].tone || 'orange', dur: 500 });
+          d.send(sc, 'e1a', { tone: it.nodes[2].tone || 'aqua', r: 7, dur: 500 });
+          await d.send(sc, 'e1b', { tone: it.nodes[3].tone || 'orange', r: 7, dur: 500 });
           d.set('n1', '');
           d.set('n2', 'active'); d.set('n3', 'active');
           await sc.sleep(240);
-          d.send(sc, 'e2a', { tone: 'good', dur: 500 });
-          await d.send(sc, 'e2b', { tone: 'violet', dur: 500 });
+          d.send(sc, 'e2a', { tone: 'good', r: 7, dur: 500 });
+          await d.send(sc, 'e2b', { tone: 'violet', r: 7, dur: 500 });
           d.set('n4', 'good');
           await sc.sleep(1050);
         }, 250);
@@ -641,12 +821,12 @@
           if (it.badges) it.badges.forEach(([idx, txt, tone]) => d.badge('n' + idx, txt, tone));
           for (let i = 0; i < 3; i++) {
             d.set('n' + i, 'active');
-            await d.send(sc, 'e' + i, { tone: it.nodes[i].tone || 'blue', dur: 500 });
+            await d.send(sc, 'e' + i, { tone: it.nodes[i].tone || 'blue', r: 7, dur: 500 });
           }
           d.set('n3', 'good');
           await sc.sleep(480);
           if (it.loopBack) {
-            await d.send(sc, 'efb', { tone: it.loopTone || 'green', label: it.loopTok || '回流', dur: 740 });
+            await d.send(sc, 'efb', { tone: it.loopTone || 'green', r: 7, dur: 740 });
             d.set('n' + (it.loopTo || 0), 'good');
           }
           await sc.sleep(880);
@@ -654,116 +834,233 @@
       }
     }
 
-    const ITEMS = [
-      {
-        name: 'Meta · TestGen-LLM & ACH', sub: 'arXiv:2402.09171 · arXiv:2501.12862', layout: 'flow4',
-        nodes: [
-          { label: '大量采样候选', sub: '单次良品率仅 4%–5%', icon: '🎲', tone: 'blue' },
-          { label: '三级机器闸门', sub: '构建75%→稳过57%→增覆25%', icon: '🛡️', tone: 'violet' },
-          { label: '风险变异体闸门', sub: 'ACH 定向杀伤隐私故障', icon: '🧬', tone: 'orange' },
-          { label: '推给工程师评审', sub: '只看高纯候选 · 73% 接受', icon: '✅', tone: 'good' },
+    const CAMPS = {
+      ind: {
+        label: '🏭 国内外大厂实战（采纳率跃迁）',
+        items: [
+          {
+            name: '短视频大厂 · 四阶进化', sub: '累计生成 120 万+ 条 · 单测 3% → 80%', layout: 'flow4',
+            nodes: [
+              { label: '① Prompt 探索', sub: '直出用例不稳定 · 8%', icon: '💬', tone: 'gray' },
+              { label: '② Multi-Agent 协作', sub: '解析/拆点/写用例/校验', icon: '🤝', tone: 'blue' },
+              { label: '③ 知识工程 RAG', sub: '3 组精选业务 Few-Shot', icon: '📚', tone: 'violet' },
+              { label: '④ 自检测 & 自进化', sub: '生成/采纳跃升 60%+', icon: '🚀', tone: 'good' },
+            ],
+            edges: ['角色分工', '对齐业务', '反馈闭环'],
+            loopBack: '吸收用户删改与线上反馈，单测链路同步从 3% 拉到 80%', loopTo: 1, loopTone: 'green',
+            badges: [[0, '起点 8%', 'warn'], [3, '60%+ 采纳', 'good']],
+            kpis: [
+              ['功能用例跃迁', '8% → 60%+', '四阶架构演进，累计生产 120 万+ 条', 'good'],
+              ['单元测试采纳', '3% → 80%', '同套方法论延伸至单测生成链路', 'aqua'],
+              ['Few-Shot 黄金数', '3 个样例最优', '实证超过 3 个高质量业务样例后边际递减', 'violet'],
+            ],
+            why: '裸 Prompt 起步仅 8%；拆 Multi-Agent 控质量、精挑 3 个业务范例对齐风格、靠修改反馈自进化，才跨越组织级实用线。',
+            link: '与本页「多角色分工 + 10 组正反例校准 + 改动打标回流」完全同构。',
+          },
+          {
+            name: '潮流电商 · 分点输入 + 业务 RAG', sub: '公开 AIGC 测试实践 · 省时 ~40%', layout: 'flow4',
+            nodes: [
+              { label: '整篇巨型 PRD 盲丢', sub: '上下文过载 · 仅 52%', icon: '📄', tone: 'gray' },
+              { label: '功能点分点输入', sub: '强制深挖边界与异常', icon: '✂️', tone: 'blue' },
+              { label: '业务域存量用例 RAG', sub: '复用历史怎么测的风格', icon: '🗂️', tone: 'aqua' },
+              { label: '指令式交互精修', sub: '拓展/合并点 · 飙至 94%', icon: '✅', tone: 'good' },
+            ],
+            edges: ['拆小粒度', '挂载业务库', '人机追问'],
+            loopBack: '需求示例1: 72%→85%；需求示例2: 52%(12/23) → 94%(16/17)', loopTo: 1, loopTone: 'aqua',
+            badges: [[0, '52% 基线', 'warn'], [3, '94% 实测', 'good']],
+            kpis: [
+              ['实测需求跃迁', '52% → 94%', '从 12/23 跳到 16/17（另例 72% → 85%）', 'good'],
+              ['核心提质杠杆', '分点 + 历史 RAG', '同时减掉噪声候选（23 条→17 条高纯）', 'aqua'],
+              ['平均编写提效', '省时 ~40%', '高频场景响应压在 1 分钟以内', 'blue'],
+            ],
+            why: '把整篇巨型文档一口气塞给模型必然顾此失彼；改成「按功能点分批输入 + 历史基线 RAG + 指令微调」，有效条数反升、废条大减。',
+            link: '印证本页「拆小会话（每次 ~10 条）+ 测试点先行」为何能大幅止幻觉。',
+          },
+          {
+            name: '企业服务 B 端 & 立体产品建模', sub: '采购/财务审批流 · 立体网状知识', layout: 'fork',
+            nodes: [
+              { label: '多源输入清洗', sub: 'PRD + SDD\nFigma 设计稿', icon: '📥', tone: 'blue' },
+              { label: '立体产品建模', sub: '概览+实体+契约横切层', icon: '🕸️', tone: 'violet' },
+              { label: '复杂 B 端审批流', sub: '5 大需求 67%–89%', icon: '🏢', tone: 'aqua' },
+              { label: '中小 Feature 实测', sub: '分层建模 90%+ 采纳', icon: '⚡', tone: 'good' },
+              { label: '高采纳高召回', sub: '采纳 87.8%\n召回 87.5%', icon: '🏆', tone: 'good' },
+            ],
+            edges: ['导航优先检索', '双周复盘', 'Skills 沉淀', '节点>70%相似', '低缺失率'],
+            badges: [[1, '导航>切片', 'violet'], [4, '87.8% / 87.5%', 'good']],
+            note: '2.4 万需求大盘实证：仅靠纯 PRD 贡献上限均值仅 ~60%；补齐 SDD/设计稿/立体建模后突破 87%–90%',
+            kpis: [
+              ['复杂 B 端大盘', '87.77% / 87.48%', '节点级采纳率 87.77%、召回率 87.48%（占比 69.84%）', 'good'],
+              ['同模型四阶上下文', '39.1% → 86%', '同业务同模型：39.1%→55%→80%→86%，全靠上下文供给', 'violet'],
+              ['建模方式对比', '立体 > 平铺 > 切片', '概览+实体+横切契约，中小需求采纳与执行率 90%+', 'aqua'],
+            ],
+            why: '扁平向量切片容易丢跨模块关系；把产品建成「概览+实体+核心链路横切」立体图谱并导航优先检索，配合输入去噪（删变更日志/会议纪要），直接突破纯 PRD 60% 天花板。',
+            link: '指导本页把 LLM-Wiki / CodeGraph 进一步升级为分层实体与链路契约模型。',
+          },
+          {
+            name: '大型电商 · 规范化 + 动态断言', sub: 'C/B 端分化 · 断言 70% → 87.53%', layout: 'fork',
+            nodes: [
+              { label: '规范化 PRD + SDD', sub: '模板强约束去歧义', icon: '📐', tone: 'blue' },
+              { label: '三层业务 RAG', sub: '业务域→模块→历史坑', icon: '🗂️', tone: 'aqua' },
+              { label: 'C 端规则透明', sub: '导购/详情 · 采纳 85%+', icon: '🛍️', tone: 'good' },
+              { label: 'B 端隐含规则多', sub: '未建库前采纳 <40%', icon: '🧩', tone: 'warn' },
+              { label: '动态断言校验', sub: '断言采纳 70%→87.5%', icon: '🎯', tone: 'violet' },
+            ],
+            edges: ['结构化召回', '上下文全', '规则缺位', '高采纳', '补齐校验'],
+            badges: [[2, '85%+ 采纳', 'good'], [4, '断言 87.53%', 'violet']],
+            note: '同一模型 C 端 85%+、B 端 <40% —— 先解决上下文可得性，再用动态校验消灭「有步骤无断言」',
+            kpis: [
+              ['C 端业务采纳', '85%+', '规则透明 + 历史基线用例入库后跃迁', 'good'],
+              ['断言采纳跃升', '70% → 87.53%', '动态校验补齐「有步骤、无有效断言」空白', 'violet'],
+              ['增量行覆盖', '85%+ (均 88%)', '核心链路结合 AI 单测与覆盖率卡点', 'aqua'],
+            ],
+            why: '同一模型换业务采纳率腰斩证明上下文是第一瓶颈；而单靠生成步骤不够，必须专门攻坚断言准确率才具备真抓 Bug 能力。',
+            link: '对应本页「预期只认验收点与契约 + 禁止存在性空断言」铁律。',
+          },
+          {
+            name: 'Meta · TestGen-LLM & ACH', sub: 'arXiv:2402.09171 · arXiv:2501.12862', layout: 'flow4',
+            nodes: [
+              { label: '大量采样候选', sub: '单次良品率仅 4%–5%', icon: '🎲', tone: 'blue' },
+              { label: '三级机器闸门', sub: '构75%→稳57%\n增覆 25%', icon: '🛡️', tone: 'violet' },
+              { label: '风险变异体闸门', sub: 'ACH 定向杀伤隐私故障', icon: '🧬', tone: 'orange' },
+              { label: '精推工程师审', sub: '高纯候选\n73% 接受', icon: '✅', tone: 'good' },
+            ],
+            edges: ['筛掉 95%', '换目标尺', '精推人审'],
+            loopBack: '决定成败的不是生成端，而是裁决闸门链', loopTo: 1, loopTone: 'aqua',
+            badges: [[0, '4%–5% 良品', 'warn'], [3, '73% 接受', 'good']],
+            kpis: [
+              ['机器过滤链', '75%→57%→25%', '构建→连跑5次稳过→增量覆盖，先筛再给人', 'violet'],
+              ['目标尺切换', '2.4% → 15%', 'ACH 从覆盖驱动切变异驱动，故障杀伤翻 6 倍', 'orange'],
+              ['工程师接受率', '73%', 'Instagram / Facebook / WhatsApp 生产合入实测', 'good'],
+            ],
+            why: '裸生成绝大多数不合格（arXiv:2305.04207 实证单测 85.5% 死在断言错）。Meta 73% 接受率靠的是把 95% 垃圾拦在人眼之前。',
+            link: '直接启发本页的「脚本校验 + Review Agent + 契约门禁」前置漏斗。',
+          },
+          {
+            name: 'EARS 需求工程 + 多角色对抗', sub: '头部大厂实践 · 算子化方法学', layout: 'fork',
+            nodes: [
+              { label: '模糊自然语言', sub: '口语 PRD 歧义多', icon: '💬', tone: 'gray' },
+              { label: 'EARS 规整 + 分工', sub: 'WHEN/IF → SHALL', icon: '📐', tone: 'blue' },
+              { label: 'LLM 语义角色', sub: '抽约束/多视角挑刺', icon: '🧠', tone: 'aqua' },
+              { label: '确定性算法算子', sub: 't-way 组合 / 覆盖差', icon: '🧮', tone: 'orange' },
+              { label: 'T-Rex 进化闭环', sub: '审改与失败反哺库', icon: '🔁', tone: 'good' },
+            ],
+            edges: ['源头去歧义', '语义推理', '数学计算', '去盲区', '可算可审'],
+            badges: [[3, '2-way↔3-way', 'orange'], [4, '数据飞轮', 'good']],
+            note: '语义归模型、组合数学归确定性算法；普通模块 2-way 控成本，高危资损模块升 3-way',
+            kpis: [
+              ['源头左移', 'EARS 结构化', '把口语需求改写成可判定行为，先审测试点再展开', 'blue'],
+              ['多角色对抗', '破 Happy Path', '拆开产品/开发/测试视角互相挑刺，拉高异常召回', 'violet'],
+              ['方法算子化', '可审计覆盖', '消灭「Prompt 空喊边界值却无法验证」的玄学', 'good'],
+            ],
+            why: '单模型既写又审容易盲区共振，且不擅长组合数学；把方法做成确定性算子 + 独立角色审校，覆盖度才真正可控。',
+            link: '升级本页第 04 节「等价类/状态机/两两组合」向工具算子化演进。',
+          },
         ],
-        edges: ['筛掉 95%', '换目标尺', '精推人审'],
-        loopBack: '决定成败的不是生成端，而是裁决闸门链', loopTo: 1, loopTone: 'aqua', loopTok: '闸门决定产出',
-        badges: [[0, '4%–5% 良品', 'warn'], [3, '73% 接受', 'good']],
-        kpis: [
-          ['机器过滤链', '75%→57%→25%', '构建→连跑5次稳过→增量覆盖，先筛再给人', 'violet'],
-          ['目标尺切换', '2.4% → 15%', 'ACH 从覆盖驱动切变异驱动，故障杀伤翻 6 倍', 'orange'],
-          ['工程师接受率', '73%', 'Instagram / Facebook / WhatsApp 落地实测', 'good'],
-        ],
-        why: '裸生成绝大多数不合格（公开研究 arXiv:2305.04207 实证单测 85.5% 死在断言错）。Meta 73% 接受率靠的是把 95% 垃圾拦在人眼之前。',
-        link: '直接启发本页的「脚本校验 + Review Agent + 契约门禁」前置漏斗。',
       },
-      {
-        name: '大型电商 · 规范化 + 三层 RAG', sub: '电商 C/B 端实践 · 三层度量', layout: 'fork',
-        nodes: [
-          { label: '规范化 PRD', sub: '需求分级 · 模板约束', icon: '📄', tone: 'blue' },
-          { label: '三层业务 RAG', sub: '业务域→模块→功能点+历史坑', icon: '🗂️', tone: 'aqua' },
-          { label: 'C 端规则明确', sub: '导购/详情 · 采纳 85%+', icon: '🛍️', tone: 'good' },
-          { label: 'B 端隐含规则多', sub: '规则藏在人脑 · 采纳 <40%', icon: '🧩', tone: 'warn' },
-          { label: '三层度量飞轮', sub: '离线质检·调用漏斗·上线采纳', icon: '📊', tone: 'violet' },
+      oss: {
+        label: '🧪 GitHub 开源框架与学术消融实证',
+        items: [
+          {
+            name: 'CoverUp · 覆盖率闭环反馈', sub: 'TSE 2025 · GitHub: plasma-umass/coverup', layout: 'flow4',
+            nodes: [
+              { label: '分析未覆盖行/分支', sub: '精确切出缺口代码段', icon: '🔍', tone: 'blue' },
+              { label: 'LLM 定向生成单测', sub: '只攻具体未覆分支', icon: '🤖', tone: 'violet' },
+              { label: '真实执行 + 覆率检测', sub: '跑 pytest-cov 拿报错', icon: '⚙️', tone: 'orange' },
+              { label: '多轮对话修复', sub: '行覆 62%→81%\n分支 35%→53%', icon: '✅', tone: 'good' },
+            ],
+            edges: ['喂精确缺口', '实跑验真', '反馈报错'],
+            loopBack: '消融实验：去掉覆盖率执行反馈循环，有效覆盖增量直接腰斩一半！', loopTo: 1, loopTone: 'green',
+            badges: [[3, '行覆 62%→81%', 'good']],
+            kpis: [
+              ['行覆盖中位数', '62% → 81%', '较基线相对提升 ~30%（行+分支 55% → 78%）', 'good'],
+              ['分支覆盖中位数', '35% → 53%', '深层条件分支覆盖相对提升 ~51%', 'aqua'],
+              ['消融实验铁证', '反馈占 ~50% 贡献', '去掉迭代执行反馈后，增量覆盖直接掉一半', 'orange'],
+            ],
+            why: '单次盲生成几乎打不穿深层条件分支；把真实覆盖率报告和执行报错回喂给模型做多轮闭环，是最硬核的提准杠杆。',
+            link: '对应本页后续「转自动化 → 执行失败报错回流自修」闭环。',
+          },
+          {
+            name: 'HITS · 方法切片分治', sub: 'ASE 2024 · GitHub: ZJU-ACES-ISE/ChatUniTest', layout: 'flow4',
+            nodes: [
+              { label: '复杂长方法源码', sub: '整段喂模型易漏深分支', icon: '📜', tone: 'gray' },
+              { label: '程序分析方法切片', sub: '拆成独立可测逻辑片', icon: '🔪', tone: 'blue' },
+              { label: '逐片生成 + 修复', sub: '上下文聚焦不迷失', icon: '🧪', tone: 'violet' },
+              { label: '合并高覆单测集', sub: '通过率 87.7% · 行覆 58%', icon: '🏆', tone: 'good' },
+            ],
+            edges: ['静态切片', '聚焦生成', '聚合去重'],
+            loopBack: '消融实验：去掉方法切片改喂全方法，通过率与分支覆盖双双暴跌', loopTo: 1, loopTone: 'orange',
+            badges: [[1, '切片减噪', 'blue'], [3, '通过率 87.7%', 'good']],
+            kpis: [
+              ['执行通过率', '87.7%', '在复杂高分支 Java 方法上的平均执行通过率', 'good'],
+              ['复杂方法行覆盖', '58.1%', '领先整方法 Prompt 与传统 EvoSuite 10–20pp', 'aqua'],
+              ['消融核心结论', '切片防注意力摊薄', '高通过率若路径重复无用，切片才能打穿新分支', 'violet'],
+            ],
+            why: '长方法/长需求一口气塞给 LLM，注意力一定被主干吸走；先做结构化切片分治，再逐片攻克，准确率和覆盖率同步飙升。',
+            link: '与本页「先拆 feature_id/测试点 + 拆小会话逐批生成」原理完全一致。',
+          },
+          {
+            name: 'SymPrompt & ChatUniTest', sub: 'ASE 2024 · FSE 2024 · 路径引导 + 焦点修复', layout: 'fork',
+            nodes: [
+              { label: 'AST / Tree-Sitter', sub: '静态解析代码结构', icon: '🌳', tone: 'blue' },
+              { label: '双路增强框架', sub: '路径约束 + 焦点上下文', icon: '⚡', tone: 'violet' },
+              { label: 'SymPrompt 路径分步', sub: '按执行路径逐条引导', icon: '🛤️', tone: 'aqua' },
+              { label: 'ChatUniTest 三段闭环', sub: '生成 → 验证 → 报错修复', icon: '🔁', tone: 'orange' },
+              { label: '免微调覆盖翻倍', sub: '正确用例 ×5 · 覆率 2×', icon: '✅', tone: 'good' },
+            ],
+            edges: ['结构化抽取', '路径提示', '焦点压缩', '提召回', '修编译错'],
+            badges: [[2, '正确数 ×5', 'aqua'], [4, '免微调 2×', 'good']],
+            note: '无需昂贵模型微调：静态程序分析（AST/控制流路径）+ 执行报错闭环，即可让同模型单测覆盖翻倍',
+            kpis: [
+              ['SymPrompt 实证', '正确用例 ×5', '覆盖率相对提升 26%（CodeGen2）至 2×（GPT-4）', 'good'],
+              ['ChatUniTest 机制', '生成-验证-修复', '自适应焦点上下文压缩 + JVM 报错自动修复', 'aqua'],
+              ['2026 复现警示', '防过度重包装', '新强模型配清晰粒度可反超老重套壳，框架要轻准', 'warn'],
+            ],
+            why: '把静态分析提取的控制流路径与依赖上下文喂给 LLM，比反复改自然语言 Prompt 稳定得多；同时框架要保持轻量，避免绑死旧模型弱点。',
+            link: '对应本页把 CodeGraph 静态调用链与 OpenAPI Schema 当作硬输入。',
+          },
+          {
+            name: 'TestSprite & Qodo Cover-Agent', sub: 'MCP 端到端闭环 · 开源闸门复刻', layout: 'flow4',
+            nodes: [
+              { label: '需求 + 代码仓 MCP', sub: '自动解析 PRD 与接口', icon: '🔌', tone: 'blue' },
+              { label: '端到端用例生成', sub: '覆盖 UI + 后端 API', icon: '📝', tone: 'violet' },
+              { label: '沙箱实跑 + 闸门筛', sub: '编译→稳过→覆率增量', icon: '🛡️', tone: 'orange' },
+              { label: '自愈回流收敛', sub: '需求通过率 42% → 94%', icon: '🚀', tone: 'good' },
+            ],
+            edges: ['MCP 读上下文', '进沙箱实跑', '失败自愈'],
+            loopBack: 'Qodo Cover-Agent 开源复刻 Meta 闸门：无覆盖增量直接丢弃不扰人', loopTo: 1, loopTone: 'aqua',
+            badges: [[0, '首跑 42%', 'warn'], [3, '收敛 94%', 'good']],
+            kpis: [
+              ['TestSprite 端到端', '42% → 93%–94%', 'AI 生成代码首跑需求通过率 42%，经闭环自愈达 94%', 'good'],
+              ['Bug 检出准确率', '94%', '内部端到端基准套件实测（高于纯 Coding Agent ~86%）', 'aqua'],
+              ['Qodo 开源范式', '增量闸门卡死', '自动调 pytest/JaCoCo，只保留真正增覆盖的用例', 'violet'],
+            ],
+            why: '未来趋势不是「生成完文本就结束」，而是通过 MCP 打通需求、沙箱执行、失败自愈和覆盖率门禁，让机器自己跑通最后一公里。',
+            link: '对应本站点整条「用例生成 → 造数 CLI → 转自动化 → 执行与失败回流」全链路！',
+          },
         ],
-        edges: ['结构化召回', '上下文齐全', '上下文缺失', '高采纳', '暴露缺口'],
-        badges: [[2, '85%+ 采纳', 'good'], [3, '<40% 撞墙', 'warn']],
-        note: '同一套模型在 C 端 85%+、B 端 <40% —— 采纳率首先是上下文可得性问题，其次才是模型问题',
-        kpis: [
-          ['C 端业务采纳', '85%+', '规则透明 + 历史基线用例入库后跃迁', 'good'],
-          ['增量行覆盖', '85%+ (均 88%)', '核心链路结合 AI 单测与覆盖率卡点', 'aqua'],
-          ['三层度量体系', '质量/链路/结果', '追踪召回命中→采纳漏斗，防只看体感', 'violet'],
-        ],
-        why: '同一模型换业务采纳率腰斩，证明在补齐领域知识与需求规范前，盲目换模型或调提示词边际收益极低。',
-        link: '对应本页把「业务知识 LLM-Wiki + CodeGraph + 实时真参」作为生成前置底座。',
       },
-      {
-        name: '大型本地生活 · 多角色 Agent & 风险边界', sub: 'Multi-Agent 协同 · 风险驱动', layout: 'fork',
-        nodes: [
-          { label: 'PRD + 调用链', sub: '定位高风险变更边界', icon: '🎯', tone: 'blue' },
-          { label: '多角色分工', sub: '拆分审需求/抠边界/配 Mock', icon: '🤝', tone: 'violet' },
-          { label: '产品/开发视角', sub: '补齐隐含依赖与副作用', icon: '🔍', tone: 'aqua' },
-          { label: '测试专家 Agent', sub: '专攻异常分支与资损场景', icon: '🧪', tone: 'orange' },
-          { label: '精准风险用例集', sub: '拒绝堆砌 Happy Path', icon: '🛡️', tone: 'good' },
-        ],
-        edges: ['多视角辩论', '查依赖', '抠边界', '去盲区', '收口门禁'],
-        badges: [[1, '多 Agent 对抗', 'violet'], [4, '风险加权', 'good']],
-        note: '不靠单 Agent 一口闷，也不靠用例数量冲 KPI；聚焦高风险调用链、数据结构与副作用边界',
-        kpis: [
-          ['核心痛点', '破 Happy Path', '单模型默认偏爱正常路径，漏边界与资损', 'orange'],
-          ['协同范式', 'Role-Play 评审', '不同 Agent 互相挑刺比单模型自检召回高', 'violet'],
-          ['覆盖理念', '风险 > 数量', '用有限用例覆盖最高风险变更，控维护负资产', 'aqua'],
-        ],
-        why: '单 Agent 自写自审容易盲区共振；把需求审视、边界挖掘和 Mock 准备拆成独立角色，能显著拉高异常分支召回。',
-        link: '对应本页「生成 Agent + 独立 Review Agent 逐列查漏」的解耦设计。',
-      },
-      {
-        name: 'EARS 需求工程 + T-Rex 闭环', sub: '头部大厂实践 · 生成-执行-进化', layout: 'flow4',
-        nodes: [
-          { label: '模糊自然语言', sub: '口语 PRD · 歧义多', icon: '💬', tone: 'gray' },
-          { label: 'EARS 语法规整', sub: 'WHEN/IF → SYSTEM SHALL', icon: '📐', tone: 'blue' },
-          { label: '测试点 → 用例', sub: '先定纲目，人确认再展开', icon: '📝', tone: 'violet' },
-          { label: 'CI 报错 / 人工改', sub: '根因反哺知识库与模板', icon: '🔁', tone: 'good' },
-        ],
-        edges: ['去歧义', '两步生成', '进执行'],
-        loopBack: 'T-Rex Loop：失败根因 + 评审修改沉淀负样本，持续抬升采纳率', loopTo: 1, loopTone: 'green', loopTok: '数据飞轮',
-        badges: [[1, '源头减幻觉', 'blue'], [2, '测试点先行', 'violet']],
-        kpis: [
-          ['前置左移', 'EARS 结构化', '将模糊需求转成可判定系统行为，减少理解偏差', 'blue'],
-          ['交互减负', '测试点先行', '先审轻量的测试点再批量展开，大幅降评审疲劳', 'violet'],
-          ['进化闭环', '负样本回流', '人工修改/拒绝与 CI 失败沉淀成反例库持续调优', 'good'],
-        ],
-        why: '垃圾进必然垃圾出。用 EARS 约束需求、用「测试点先行」把人审前置，再用执行和修改日志形成数据飞轮。',
-        link: '对应本页「先拆测试点再按矩阵展开」和「四类评审改动打标反哺规则」。',
-      },
-      {
-        name: '算子化方法学 & 开源范式', sub: 'ISO 29119 · NIST 组合测试 · Qodo', layout: 'fork',
-        nodes: [
-          { label: '冻结需求 + 契约', sub: '五源上下文准入 G0', icon: '📥', tone: 'blue' },
-          { label: '能力边界切分', sub: '语义归模型 · 数学归算法', icon: '⚡', tone: 'violet' },
-          { label: 'LLM 语义算子', sub: '抽参数/业务互斥/场景命名', icon: '🧠', tone: 'aqua' },
-          { label: '确定性算法算子', sub: 't-way 组合/覆盖差/语义去重', icon: '🧮', tone: 'orange' },
-          { label: '可审计覆盖产物', sub: '2-way 打底 · 高危 3-way', icon: '✅', tone: 'good' },
-        ],
-        edges: ['拆职责', '做语义', '做数学', '语义对齐', '可算可审'],
-        badges: [[3, '算法算组合', 'orange'], [4, '覆盖可审计', 'good']],
-        note: '不要把「请用边界值和两两组合」只写在 Prompt 里 —— 把设计方法做成独立可复核的算子',
-        kpis: [
-          ['传统盲区', 'Prompt 空喊方法', '模型声称用了边界值却无法验证、常随机截断', 'bad'],
-          ['正确分工', 'LLM + 确定性算法', 'LLM 抽因子约束，算法生成数学完备的 t-way 集', 'aqua'],
-          ['可调旋钮', '2-way ↔ 3-way', '普通模块 2-way 控成本，高危模块升 3-way 控风险', 'good'],
-        ],
-        why: '语言模型擅长理解业务约束，不擅长组合数学与精确去重。把测试设计方法算子化，覆盖度才从玄学变成可审计的数字。',
-        link: '升级本页第 04 节「等价类/状态机/两两组合」从提示词约束迈向工具算子化。',
-      },
-    ];
+    };
 
-    let cur = 0, animSc = null;
+    let camp = 'ind', cur = 0, animSc = null;
+    const subPickBox = h('div');
     const svgBox = h('div', { class: 'cg-svg-box' });
     const kpiBox = h('div', { class: 'grid c3' });
     const noteBox = h('div', { class: 'grid c2' });
 
+    function rebuildSubPick() {
+      subPickBox.textContent = '';
+      const items = CAMPS[camp].items;
+      subPickBox.appendChild(seg({
+        options: items.map((it, i) => ({ value: i, label: it.name.split(' · ')[0] })),
+        value: cur,
+        onChange: (i) => { cur = i; draw(); },
+      }));
+    }
+
     function draw() {
       if (animSc) animSc.dispose();
       const sc = animSc = scope.child();
-      const it = ITEMS[cur];
+      const it = CAMPS[camp].items[cur];
       renderScene(sc, svgBox, it);
       kpiBox.textContent = '';
       it.kpis.forEach(([l, v, n, tone]) => {
@@ -774,21 +1071,102 @@
       });
       noteBox.textContent = '';
       noteBox.append(
-        h('div', { class: 'cg-mini-note on' }, h('b', null, '💡 为什么这么做：'), it.why),
+        h('div', { class: 'cg-mini-note on' }, h('b', null, '💡 为什么能提上去：'), it.why),
         h('div', { class: 'cg-mini-note' }, h('b', null, '🔗 与本项目对照：'), it.link));
     }
 
-    const pick = seg({
-      options: ITEMS.map((it, i) => ({ value: i, label: it.name.split(' · ')[0] })),
-      value: 0,
-      onChange: (i) => { cur = i; draw(); },
+    const campSeg = seg({
+      options: [{ value: 'ind', label: CAMPS.ind.label }, { value: 'oss', label: CAMPS.oss.label }],
+      value: 'ind',
+      onChange: (v) => { camp = v; cur = 0; rebuildSubPick(); draw(); },
     });
     const st = stage({
-      bar: [pick, h('span', { class: 'grow' }), chip('公开论文与行业实践', 'gray')],
-      body: h('div', { class: 'col' }, svgBox, kpiBox, noteBox),
+      bar: [campSeg, h('span', { class: 'grow' }), chip('2024–2026 公开实战与论文实证', 'gray')],
+      body: h('div', { class: 'col' }, subPickBox, svgBox, kpiBox, noteBox),
+      foot: h('div', { class: 'col' },
+        h('div', { class: 'cg-tl' }, '一张图看懂：国内外大厂与开源项目「改了什么 → 从多少提到多少」实测涨幅榜'),
+        bars(scope, { max: 100, items: [
+          { label: '潮流电商 · 分点输入 + 历史用例 RAG', value: 94, display: '52% → 94%（+42pp）', note: '另需求 72%→85%，省时 ~40%', tone: 'good' },
+          { label: 'TestSprite · MCP 端到端执行自愈闭环', value: 94, display: '42% → 94%（+52pp）', note: '需求端到端通过率', tone: 'good' },
+          { label: '立体产品建模（概览+实体+横切契约）', value: 90, display: '90%+ 采纳与执行率', note: '中小 Feature · 优于扁平切片', tone: 'aqua' },
+          { label: '复杂 B 端企业服务 · 多文档 + 知识库 + 双周复盘', value: 87.8, display: '87.77% 采纳 / 87.48% 召回', note: 'AI 用例集占比 69.84%', tone: 'aqua' },
+          { label: '电商云 · 动态断言校验链路升级', value: 87.53, display: '70% → 87.53%（+17.5pp）', note: '主治「有步骤无有效断言」', tone: 'blue' },
+          { label: '数据中台 · 同模型四阶上下文供给 / 破 60% 改造', value: 86, display: '39.1%→86%（团队 66.3%→86%）', note: '渗透率同步 30%→85.13%', tone: 'violet' },
+          { label: 'CoverUp (TSE 2025) · 覆盖率闭环反馈', value: 81, display: '行覆 62%→81% · 分支 35%→53%', note: '消融证明反馈占一半涨幅', tone: 'blue' },
+          { label: 'Meta TestGen-LLM · 三级机器闸门筛 95%', value: 73, display: '4–5% 良品 → 73% 接受', note: 'ACH 变异杀伤 2.4%→15%', tone: 'orange' },
+          { label: '短视频大厂 · 四阶进化（Prompt→Agent→RAG→自进化）', value: 60, display: '8% → 60%+（单测 3%→80%）', note: '累计生成 120 万+ 条', tone: 'violet' },
+        ] })),
     });
+    rebuildSubPick();
     draw();
     return st.el;
+  }
+
+  /* ============ 14 面试教练：被问「采纳率从多少提到多少」怎么答 ============ */
+  function caseGenInterviewCoach(scope) {
+    function answerTab(el) {
+      el.append(
+        h('div', { class: 'grid c3' },
+          [
+            {
+              icon: '①', tone: 'aqua', title: '先给真实数字与分子分母',
+              html: '试点需求 <code>230 条</code>评审台账：直接保留 <b>118 条（51.3%）</b>、轻改修订 <b>61 条（26.5%）</b>，合计可用采纳 <b>77.8%（179/230）</b>；资深测试仅补 15 条，<b>测试计划贡献率 92.3%（179/194）、漏项率 7.7%</b>。另 OpenAPI 直生线累计新增 <b>92 条</b>。',
+            },
+            {
+              icon: '②', tone: 'violet', title: '再讲做了哪 5 件事拉上去',
+              html: '裸模型盲跑普遍卡 30–40%，我们靠 5 件事收敛：① <b>拆小会话+编号契约</b>止幻觉；② <b>Wiki+CodeGraph+查库真参</b>补上下文；③ <b>测试点先行+8 维矩阵</b>压漏项到 7.7%；④ <b>脚本校验+独立 Review+契约占位符</b>清零格式错和盲猜 400；⑤ <b>改因打标+门禁前拦 26 条纯废用例</b>（实账可把有效率从 77.8% 推到 <b>87.7%</b>）。',
+            },
+            {
+              icon: '③', tone: 'good', title: '最后拔高到团队大盘与业界共识',
+              html: '结合数据平台生产演进（<b>采纳率 66.3%→86%、渗透率 30%→85.13%</b>）与大厂实践（同模型上下文 <b>39.1%→86%</b>、潮流电商 <b>52%→94%</b>、短视频 <b>8%→60%+</b>、Meta 三级闸门 <b>73%</b>）：点透「<b>纯 PRD 上限 ~60%，拉高采纳率靠的是上下文垂类隔离 + 理解前置 + 机器闸门 + 缺陷回流，而不是盲目换模型</b>」。',
+            },
+          ].map((c) => h('div', { class: 'card col', style: { borderTop: '3px solid var(--c-' + (c.tone === 'good' ? 'green' : c.tone) + ')' } },
+            h('div', { class: 'row' }, chip('第 ' + c.icon + ' 步', c.tone), h('b', null, c.title)),
+            h('p', { class: 'small', style: { color: 'var(--text-2)', margin: 0 }, html: c.html })))));
+    }
+
+    function leverSummaryTab(el) {
+      el.append(cards([
+        { icon: '🗂️', title: '杠杆 1 · 上下文供给 > 换模型', tone: 'blue', html: '2.4 万需求实证纯 PRD 信息上限均值仅 <b>60%</b>；同模型靠上下文治理可实现 <b>39.1%→86%</b>。核心是垂类物理隔离（防串味）+ 立体产品建模（概览/实体/横切契约）+ 多模态识图。' },
+        { icon: '🧭', title: '杠杆 2 · 拆开「测什么」和「怎么测」', tone: 'aqua', html: '不要一口气把巨型 PRD 丢给模型吐 200 条。先做<b>需求理解前置 / 分点输入 / 测试点先行</b>让 QA 2 分钟定方向再展开，潮流电商实测从 <b>52% → 94%</b>。' },
+        { icon: '🛡️', title: '杠杆 3 · 给文本用例造一台「编译器」', tone: 'violet', html: 'Meta TestGen-LLM 机器先筛 95% 才换来 73% 接受率。把格式、实体存在、空断言、重复用例全在机器侧拦完，把人审负荷压减一半。' },
+        { icon: '🔁', title: '杠杆 4 · 历史缺陷与执行反馈双闭环', tone: 'good', html: 'CoverUp 消融证明执行反馈占一半覆盖涨幅；线上/历史缺陷按「触发条件+影响面+复现路径」抽成边界库，才是突破 60% 主流程天花板的胜负手。' },
+      ]));
+    }
+
+    function flipTab(el) {
+      const PITS = [
+        { bad: '「我们换了最新旗舰模型 + 调优 Prompt，用例采纳率就从 40% 飙到了 85%」', ok: '面试官一问消融就穿帮：<b>纯 PRD 信息上限仅 ~60%</b>，换模型边际收益很低。真正拉动跃迁的是<b>业务垂类知识隔离、多模态识图、测试点先行、历史缺陷边界库和机器前置闸门</b>。' },
+        { bad: '「我们的用例采纳率有 95%，基本不用人写了」', ok: '先报<b>分子分母和口径</b>：区分「不改直用（51.3%）、留+轻改（77.8%）、测试计划贡献（92.3%）」；95%–100% 往往是把大幅重写算采纳或评审橡皮图章，真正北极星要看<b>有效缺陷检出率</b>。' },
+        { bad: '「全新接口我们让 AI 去参考线上流量或隔壁相似接口来造入参」', ok: '严禁！全新接口零线上流量，参考隔壁接口会直接编造非法字段（400 返工）。正解是<b>把入参来源换成 OpenAPI 契约 + 缺失字段打 <code>CONTRACT_PLACEHOLDER</code> 停在设计门禁</b>，代码合入后再回填清零。' },
+        { bad: '「把公司所有历史文档、会议纪要全灌进一个大向量库做 RAG 就行」', ok: '大杂烩 RAG 是跨业务串味和幻觉的头号元凶！必须<b>输入先去噪</b>（删变更日志/会议纪要/未来规划），知识按<b>业务垂类物理隔离</b>，优先用「概览+实体+横切契约」导航式检索。' },
+      ];
+      const grid = h('div', { class: 'grid c2' });
+      PITS.forEach((p, idx) => {
+        let flipped = false;
+        const body = h('div', { class: 'small', style: { color: 'var(--text-2)' } });
+        const tag = h('span');
+        const c = h('button', { type: 'button', class: 'card cg-flip bad', onclick: () => { flipped = !flipped; paint(); } },
+          h('div', { class: 'row' }, tag, h('span', { class: 'grow' }), h('span', { class: 'small muted' }, '点卡片翻面 ↻')),
+          body);
+        function paint() {
+          c.classList.toggle('bad', !flipped);
+          c.classList.toggle('good', flipped);
+          tag.textContent = '';
+          tag.appendChild(chip(flipped ? '✅ 高分答法 #' + (idx + 1) : '❌ 别这么说 #' + (idx + 1), flipped ? 'good' : 'bad'));
+          body.innerHTML = flipped ? p.ok : '<b>' + p.bad + '</b>';
+        }
+        paint();
+        grid.appendChild(c);
+      });
+      el.append(h('p', { class: 'small muted', style: { marginBottom: '10px' } }, '点下面四张高频追问红牌，翻面看资深面试官最认可的硬核答法：'), grid);
+    }
+
+    return tabs(scope, [
+      { label: '🎤 「从多少提到多少」三步答法', render: answerTab },
+      { label: '🧭 追问「业界核心杠杆」', render: leverSummaryTab },
+      { label: '🕳️ 四个必避话术坑（点翻牌）', render: flipTab },
+    ]);
   }
 
   /* ============ 11 指标体系与突破「55% 采纳率撞墙」实验室 ============ */
@@ -1326,8 +1704,8 @@
 .m-casegen .cg-sl .slider { justify-content: space-between; }
 .m-casegen .cg-sl .slider input[type="range"] { flex: 1 1 100px; max-width: 170px; }
 .m-casegen .cg-pbar { display: flex; flex-direction: column; gap: 4px; }
-.m-casegen .cg-pbar-h { display: flex; justify-content: space-between; font-size: 13px; color: var(--text-2); }
-.m-casegen .cg-pbar-h b { color: var(--text); }
+.m-casegen .cg-pbar-h { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; font-size: 13px; color: var(--text-2); }
+.m-casegen .cg-pbar-h b { color: var(--text); flex: none; }
 .m-casegen .cg-pbar-t { height: 10px; border-radius: 999px; background: var(--surface-2); overflow: hidden; border: 1px solid var(--border); }
 .m-casegen .cg-pbar-t i { display: block; height: 100%; border-radius: 999px; background: var(--tone, var(--c-blue)); transition: width 0.3s var(--ease); }
 .m-casegen .cg-lever { appearance: none; font-family: inherit; text-align: left; cursor: pointer; padding: 10px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border); border-left: 3px solid var(--border-strong); background: var(--surface); color: var(--text); transition: all 0.16s; }
@@ -1340,24 +1718,54 @@
 .m-casegen .cg-gnode b { display: block; font-size: 12px; color: var(--text-2); margin-bottom: 2px; }
 .m-casegen .cg-gnode.on { border-style: solid; border-color: color-mix(in srgb, var(--good) 55%, var(--border)); background: color-mix(in srgb, var(--good) 10%, var(--surface)); color: var(--text-2); }
 .m-casegen .cg-gnode.on b { color: var(--text); }
+.m-casegen .cg-wf-pills { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.m-casegen .cg-wf-btn { appearance: none; font-family: inherit; text-align: left; cursor: pointer; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 9px 11px; border-radius: var(--radius-sm); border: 1px solid var(--border); border-left: 3px solid var(--tone, var(--c-blue)); background: var(--surface); color: var(--text); transition: all 0.16s; }
+.m-casegen .cg-wf-btn:hover { background: var(--surface-2); }
+.m-casegen .cg-wf-btn.on { border-color: var(--tone, var(--c-blue)); background: color-mix(in srgb, var(--tone, var(--c-blue)) 14%, var(--surface)); box-shadow: var(--shadow-sm); }
+.m-casegen .cg-wf-btn b { font-size: 12.5px; font-weight: 650; }
+.m-casegen .cg-wf-btn span { font-size: 13px; font-weight: 750; color: var(--tone, var(--text)); flex: none; }
+.m-casegen .cg-stack { display: flex; height: 28px; border-radius: 9px; overflow: hidden; border: 1px solid var(--border); background: var(--surface-2); }
+.m-casegen .cg-seg { display: flex; align-items: center; justify-content: center; gap: 2px; font-size: 11.5px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; background: var(--tone, var(--c-blue)); transition: width 0.35s var(--ease); }
+.m-casegen .cg-seg.tone-warn { color: var(--text); }
+:root[data-theme="dark"] .m-casegen .cg-seg.tone-warn { color: var(--bg); }
+.m-casegen .cg-hero-m .metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 960px) { .m-casegen .cg-hero-m .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .m-casegen .cg-seg-l { display: none; } }
+@media (max-width: 520px) { .m-casegen .cg-hero-m .metrics { grid-template-columns: minmax(0, 1fr); } }
+.m-casegen .cg-flip { appearance: none; font-family: inherit; text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 8px; transition: all 0.2s; }
+.m-casegen .cg-flip.bad { border-top: 3px solid var(--bad); background: color-mix(in srgb, var(--bad) 5%, var(--surface)); }
+.m-casegen .cg-flip.good { border-top: 3px solid var(--good); background: color-mix(in srgb, var(--good) 7%, var(--surface)); }
+.m-casegen .cg-verdict code, .m-casegen .cg-mini-note code, .m-casegen .card code { white-space: normal; overflow-wrap: anywhere; word-break: break-word; }
+.m-casegen .bar-row .bt { flex-wrap: wrap; height: auto; min-height: 22px; row-gap: 2px; }
+.m-casegen .bar-row .bf { flex: none; }
+.m-casegen .bar-row .bn { white-space: normal; }
 :root[data-theme="dark"] .m-casegen .dg .nd .sb { fill: var(--text-2); }
 :root[data-theme="dark"] .m-casegen .dg .eg .el { fill: var(--text); }
 :root[data-theme="dark"] .m-casegen .dg .bdg rect { fill: color-mix(in srgb, var(--tone, var(--text)) 78%, var(--bg)); }
 .m-casegen .cg-good { color: var(--good); }
 .m-casegen .cg-warn { color: var(--c-orange); }
 .m-casegen .cg-bad { color: var(--bad); }
-@media (max-width: 820px) { .m-casegen .cg-g6 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 820px) {
+  .m-casegen .cg-g6 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .m-casegen .cg-wf-pills { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 720px) {
+  .m-casegen .cg-svg-box:has(> svg.dg)::before { content: "← 左右滑动看全图 →"; display: block; position: sticky; left: 0; font-size: 11.5px; color: var(--text-3); margin-bottom: 4px; }
+  .m-casegen .bar-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .m-casegen .bar-row .bl { text-align: left; }
+  .m-casegen .bar-row .bn { flex-basis: 100%; }
+}
 `,
     render(body, scope) {
       body.append(
         section('先用一句人话讲清楚',
           callout('analogy', '打个比方：一个读书飞快的出题助教', '期末要出卷子。你给新来的助教三样东西：<b>教材</b>、<b>教学大纲</b>、<b>答题卡格式</b>，再给他一间随时能去翻的<b>资料室</b>。他一晚上就能交上来一大摞题。但教研组长还得过一遍：有的直接用，有的改改再用，有的划掉，再亲手补几道他想不到的综合题。组长签完字，卷子就定稿了，谁也不能再偷偷改。<br>这里：助教 = 用例生成 Agent，教材 = 需求文档，大纲 = 技术方案，答题卡格式 = 接口契约，资料室 = 知识库，组长过一遍 = 人工评审，定稿 = 冻结。'),
-          metrics([
-            { v: '230', u: '条', l: 'AI 交给人工评审的用例', n: 'AI 闭环试点需求，v2.1 用例评审', tone: 'violet' },
-            { v: '118 / 61 / 51', l: '保留 / 修订 / 删除', n: '三个数加起来正好 230', tone: 'orange' },
-            { v: '15', u: '条', l: '资深测试另外补的', n: '全是跨模块链路串联，和需求没明写的隐含业务语义', tone: 'blue' },
-            { v: '92', u: '条', l: 'OpenAPI 文档生成的接口用例', n: '另一条线：读 OpenAPI 规范文档自动生成，累计新增', tone: 'aqua' },
-          ])),
+          h('div', { class: 'cg-hero-m' }, metrics([
+            { v: '77.8%', l: '试点可用采纳率（179 / 230）', n: '试点需求 v2.1 台账：直接保留 118（51.3%）+ 修订 61（26.5%），删 51', tone: 'violet' },
+            { v: '92.3%', l: '测试计划覆盖贡献（179 / 194）', n: '资深测试仅另补 15 条跨模块串联与隐含语义，遗漏率仅 7.7%', tone: 'blue' },
+            { v: '66.3%→86%', l: '团队链路演进采纳率跃迁', n: '数据平台 QA 团队生产实测；需求渗透率同步 30% → 85.13%', tone: 'good' },
+            { v: '92', u: '条', l: 'OpenAPI 文档生成的接口用例', n: '另一条线：个人开发读 OpenAPI 自动生成 Skill，累计新增', tone: 'aqua' },
+          ]))),
 
         section('喂进去什么，吐出来什么', { hint: '三份文档 + 三类知识 → 测试点 → 结构化用例' },
           h('div', { class: 'grid c2 cg-io' },
@@ -1399,6 +1807,10 @@
             { icon: '🧩', title: '漏写了（补 15 条）', html: '跨模块串联、隐含业务语义。<br><b>补法：</b>把资深经验和历史漏测反解成维度矩阵，按「功能点 × 维度」展开，再让 Review Agent 交叉查漏。', tone: 'blue' },
             { icon: '✏️', title: '写偏了（改 61 条）', html: '方向对但细节不对。<br><b>补法：</b>评审时给改动打四类标（改预期 / 改步骤 / 改参数 / 删冗余），高频的沉淀成一正一反的示例规则。', tone: 'warn' },
           ])),
+
+        section('从 39% 到 86%：我们具体做了什么把准确率和采纳率拉上去', { hint: '试点 5 步拆解与实账测算 · 团队 66.3% → 86% 改造动画' },
+          h('p', { html: '面试官最爱追问：「<b>你们到底做了哪些具体动作，把采纳率/准确率从多少提到多少？</b>」下面左边把我们试点 230 条台账的每步工程收益和门禁测算拆给你看，右边看生产大盘如何突破 60% 瓶颈拉到 <b>86% 采纳 / 85.13% 渗透</b>：' }),
+          liftWaterfallStage(scope)),
 
         section('动手试试：全新接口没有任何样本，入参怎么造', { hint: '切换字段状态和做法，看 AI 写出什么' },
           h('p', { html: '老接口好办：线上有真实请求可以参考。<b>全新接口</b>一条线上流量都没有，字段含义也可能还没定。这时候让 AI 写请求，它会怎么做？先用 A 做法看一眼，再切到 B。' }),
@@ -1445,8 +1857,8 @@
             h('div', { html: '<span><b>串成序列</b>：创建 → 查询 → 修改 → 删除，前一步的返回值喂给后一步。</span>' }))),
           h('p', { class: 'small muted', style: { marginTop: '8px' } }, '这四步是按契约生成接口用例的通用套路；规范文档越规整，生成出来的用例越不用改。')),
 
-        section('业界全景：一线大厂与开源社区怎么做 AI 用例生成', { hint: '切换 5 种标杆打法，直接看流程动画与真实战绩' },
-          h('p', { html: '走出单个项目，把 Meta（TestGen-LLM / ACH）、头部电商三层 RAG、多角色协同 Agent、EARS 闭环以及开源方法学的公开实践放在一起看，行业已经形成三条硬共识：<b>① 决定成败的是裁决闸门而不是生成端；② 采纳率首先是上下文可得性问题，其次才是模型问题；③ 语义交给模型，组合与覆盖计算交给确定性算法。</b>' }),
+        section('业界全景：国内外大厂与 GitHub 开源怎么把采纳率/准确率拉上去', { hint: '切「大厂实战 / GitHub 开源」两个阵营，看 10 组真实跃迁动画与涨幅榜' },
+          h('p', { html: '走出单个项目，把国内外头部大厂与 GitHub 开源框架的<b>真实前后实测涨幅与消融实验</b>摆在一起，三条硬共识一目了然：<b>① 纯 PRD 贡献上限仅 ~60%，采纳率首先是上下文供给问题；② 决定上限的是「理解前置 + 机器裁决闸门」而不是盲目换模型；③ 执行/覆盖率闭环与缺陷回流决定了能否稳定突破 80%+。</b>' }),
           industryCaseGenAtlas(scope)),
 
         section('指标体系与持续优化：怎么定指标、怎么突破「55% 采纳率撞墙」', { hint: '四层指标与分母实验 · 55% 撞墙模拟器 · 症状诊断台' },
@@ -1489,9 +1901,8 @@
             { t: '抽 50–100 条被删改用例做错题聚类，配 10 组正反例 Few-Shot + 改成「测试点先行」两步交互 + PRD 缺项反问', ok: true, why: '这三招合计只要 4–7 人日，几乎零持续维护成本，就能先干掉 70% 的格式、粒度和需求缺项丢分，把采纳率快速拉到 60%+，再决定是否为高频核心域沉淀规则卡片。' },
           ] })),
 
-        section('面试时 15 秒怎么说',
-          callout('say', '开口先给结论和数', '「用例生成我做成了 Skill，输入是冻结的需求、技术方案、接口契约，加上知识库。最硬的数是试点需求的评审台账：AI 交了 <b>230 条</b>，保留 118、修订 61、删除 51，资深测试另补 15 条。删的主要是构造不出来、该归专项和重复，补的全是跨模块串联和隐含语义，所以我把这两类反解进了维度矩阵。全新接口没有样本，就把入参来源从线上流量换成契约，没定的字段打占位符，不让 AI 猜。」'),
-          callout('pit', '别踩的坑', '被问「全新接口」时先把限定条件说回去，别答成「去线上捞流量」。采纳率不要随口报一个百分比：不同需求类型差别很大，而且「不改直接用」「留加轻改」和「含重写」是完全不同的口径，必须附分子分母；被追问落到业务采纳率低怎么拉升、会不会反增人力时，按性价比排序讲清「错题聚类+正反例 → 测试点先行 → PRD 反问 → 精简规则卡 → 机器去重 → 周复盘飞轮」，并诚实点出前 2–4 周冷启动是净投入期、只给高频核心域建重知识库、靠 PR Diff 自动更新防知识腐化。')));
+        section('面试时怎么讲清楚：从多少提到多少 + 避坑翻牌', { hint: '三步标准答法 · 行业四大杠杆 · 四张必避话术红牌' },
+          caseGenInterviewCoach(scope)));
     },
   });
 })();
