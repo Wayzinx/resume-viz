@@ -22,7 +22,7 @@
       clear();
       const hit = CA.filter((c, j) => c[1] === i && cEls[j].classList.add('on') === undefined);
       fEls[i].classList.add(hit.length ? 'on' : 'bad');
-      if (hit.length) msg.innerHTML = '<b>' + FE[i][0] + '（' + FE[i][1] + '）</b>下面挂着 ' + hit.length + ' 条用例。以后需求改到这个功能点，只用重新过这几条，其它的不动。';
+      if (hit.length) msg.innerHTML = '<b>' + FE[i][0] + '（' + FE[i][1] + '）</b>下面挂着 ' + hit.length + ' 条用例。需求改动时先复核这几条，再检查跨模块依赖。';
       else { msg.className = 'cg-verdict bad'; msg.innerHTML = '<b>' + FE[i][0] + '（' + FE[i][1] + '）</b>下面一条用例都没有。没有编号的时候，这种漏只能靠人记。'; }
     }
     function pickC(i) {
@@ -211,13 +211,13 @@
         },
         {
           short: '人工评审', title: '第 6 步：人工评审，230 条逐条过',
-          desc: '试点需求里，AI 交了 <b>230 条</b>用例。评审结果：<b>保留 118、修订 61、删除 51</b>，资深测试另外<b>补了 15 条</b>。人在整条链路里只在这里重度介入，平均一个需求来回修正 2–3 轮。删的、补的各是什么，第 05 节的方块阵可以一条条点开看。',
+          desc: '试点按能否转成 UI 或 API 自动化重审了 <b>230 条旧版用例</b>。保留 118 条、修订 61 条、移出 51 条，另补 15 条。评审时需要复核前置、步骤与预期是否相符。',
           dur: 10000,
           async enter(ctx) {
             base();
             d.set(['g6', 'human'], 'active');
             d.badge('rv', '交 230 条', 'violet');
-            d.note('n1', { x: NC.x, y: NC.y, tone: 'orange', text: 'AI 交了 230 条\n资深测试逐条看：留、改、删，还是得补' });
+            d.note('n1', { x: NC.x, y: NC.y, tone: 'orange', text: '旧版共 230 条\n逐条评审保留、修订和移出原因' });
             for (let i = 0; i < 4; i++) d.send(ctx.scope, 'g6', { tone: 'violet', dur: 620, delay: i * 170 });
             await ctx.sleep(1500);
             d.set('human', 'hot');
@@ -234,7 +234,7 @@
             await d.send(ctx.scope, 'g7', { tone: 'blue', label: '补', dur: 700 });
             d.badge('frozen', '118+61+15', 'good');
             d.set('human', 'active');
-            d.note('n1', { x: NC.x, y: NC.y, tone: 'good', text: '230 = 保留 118 + 修订 61 + 删除 51\n资深测试另外新增 15 条\n全是跨模块串联和隐含的业务语义' });
+            d.note('n1', { x: NC.x, y: NC.y, tone: 'good', text: '230 = 保留 118 + 修订 61 + 删除 51\n本轮另增 15 条，新版共 194 条\n包括重试、超时、参数和跨模块引用' });
           },
         },
         {
@@ -389,7 +389,7 @@
       await sc.sleep(1700);
       for (const c of cells.filter((x) => x.miss)) { await sc.sleep(380); c.el.className = 'fix pop'; c.el.textContent = '补'; }
       msg.className = 'cg-verdict good';
-      msg.innerHTML = '<b>③ 打回补齐。</b>试点评审里资深测试补的 15 条，全落在「串联」和「没明写的业务语义」上，所以这两类被加进了矩阵。';
+      msg.innerHTML = '<b>③ 打回补齐。</b>对空白格逐一核实。补上遗漏的风险，不适用的写明理由，避免机械凑齐每一格。';
       await sc.sleep(3600);
     }, 500);
   }
@@ -401,18 +401,18 @@
         html: '用例本身没写错，但 UI 和 API 都造不出这种场景，<b>自动化跑不了</b>。', fix: '不硬写，也不悄悄丢：台账里记成 <code>manual</code> / <code>not_run</code>，进人工清单。长期推研发留故障注入开关，把它变成能自动化的。' },
       { k: 'spec', n: 11, label: '归专项', eg: '压测类、长时间稳定性类的用例', src: '资料里的分类',
         html: '该测，但<b>不该在功能用例里测</b>。性能和稳定性有自己的环境、工具和判据。', fix: '在测试方案阶段就分流到性能 / 稳定性专项，台账里留记录。' },
-      { k: 'dup', n: 12, label: '重复', eg: '「URL 为空时保存被拒绝」在新建和编辑里各写了一条，验的是同一条校验规则', src: '示意',
-        html: 'AI 换了个说法又写一遍。多跑一遍不会多发现问题，只多花执行时间。', fix: '质量门禁里加硬失败规则：重复的直接拦掉，不进人工评审。' },
+      { k: 'dup', n: 12, label: '重复', eg: '同一入口、角色和空值条件下，两条用例只在标题措辞上有差异', src: '示意',
+        html: '需要核实两条用例的前提、操作与预期是否等价。标题相似只说明值得比较。', fix: '质量门禁里加硬失败规则：只有前提、动作和断言都相同才建议合并。边界条件不同的继续保留。' },
       { k: 'undef', n: 4, label: '需求未定义', eg: '「请求失败后自动重试 3 次」——需求文档里根本没写重试策略，预期是 AI 自己补的', src: '示意',
         html: '需求没说的行为，AI 自己编了一个预期。这种用例最危险：<b>跑过了也不代表对</b>。', fix: '提测前加可测性准入：每个功能点要答得上「入参能不能构造、前置数据能不能造、结果能不能判定」。答不上的抛回需求评审。' },
       { k: 'have', n: 10, label: '已有通用能力', eg: '「节点重命名后列表同步刷新」——所有节点类型共用的平台能力，早有回归用例', src: '示意',
-        html: '平台的通用能力已经有用例在测了，不用为每个新需求再写一遍。AI 不知道「别处测过」。', fix: '本质上也是多写，和「重复」一起靠门禁和评审兜住。' },
+        html: '平台的通用能力已经有用例在测了，不用为每个新需求再写一遍。AI 不知道「别处测过」。', fix: '关联已有回归用例并检查适用版本，发现覆盖缺口再新增。' },
     ];
     const CAT = {
-      keep: { n: 118, label: '保留', html: '不用改，直接进冻结台账。这部分是 AI 真正替人省下来的。' },
-      rev: { n: 61, label: '修订', html: '方向对，细节要改。评审时顺手给每处改动打标，一共四类：<b>改预期、改步骤、改参数、删冗余</b>。哪一类改得多，就沉淀成一条规则喂回生成环节：一条好用例配一条坏用例。' },
-      del: { n: 51, label: '删除', html: '51 = 14 + 11 + 12 + 4 + 10。没有一条是因为格式写错，格式早被校验器脚本拦住了。切到<b>「删掉的拆开看」</b>，逐类看原因。' },
-      add: { n: 15, label: '新增', html: '资深测试补的，AI 一条都没想到。全部集中在两类：<b>跨模块的链路串联</b>（一个操作牵动另一个模块），和<b>需求文档没明写的隐含业务语义</b>（文档没说，但老手知道必须这样）。' },
+      keep: { n: 118, label: '保留', html: '对齐两版的 12 列内容，97 条逐列相同，21 条只调整了测试层。标题、前置、步骤和预期都保持一致。' },
+      rev: { n: 61, label: '修订', html: '42 条改了预期，33 条改了步骤，两组有重叠。有些修改会改变测试目标，需对照原风险逐项检查。' },
+      del: { n: 51, label: '移出', html: '22 条重复、合并或已有覆盖，25 条涉及环境能力或专项范围，4 条待澄清。切换到「移出原因」查看示例。' },
+      add: { n: 15, label: '新增', html: '包括重试开关、总超时、参数引用和输入边界。15 / 194 = 7.7% 表示新版中新增条数的占比。关键风险可能被多条覆盖，也可能两版都没发现。' },
     };
     const kinds = [];
     for (let i = 0; i < 118; i++) kinds.push(['keep']);
@@ -421,9 +421,9 @@
     const r = rng(11);
     for (let i = kinds.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); const t = kinds[i]; kinds[i] = kinds[j]; kinds[j] = t; }
 
-    let view = 'raw', sel = null, shown = 0, run = null;
-    const cells = kinds.map((k) => { const c = { cat: k[0], why: k[1] }; c.el = h('button', { type: 'button', class: 'cg-cell', onclick: () => pick(view === 'why' && c.why ? c.why : c.cat) }); return c; });
-    const adds = []; for (let i = 0; i < 15; i++) adds.push(h('button', { type: 'button', class: 'cg-cell', onclick: () => pick('add') }));
+    let view = 'rev', sel = null, shown = kinds.length, run = null;
+    const cells = kinds.map((k) => { const c = { cat: k[0], why: k[1] }; c.el = h('button', { type: 'button', tabindex: '-1', 'aria-label': CAT[c.cat].label, class: 'cg-cell', onclick: () => pick(view === 'why' && c.why ? c.why : c.cat) }); return c; });
+    const adds = []; for (let i = 0; i < 15; i++) adds.push(h('button', { type: 'button', tabindex: '-1', 'aria-label': '新增', class: 'cg-cell', onclick: () => pick('add') }));
     const statEls = {}, whyEls = {};
     const stats = h('div', { class: 'cg-stats' }, ['keep', 'rev', 'del', 'add'].map((k) => {
       const num = h('b', null, '—');
@@ -440,6 +440,7 @@
         c.el.className = 'cg-cell ' + (!seen ? 'raw' : view === 'why' ? (c.why ? 'w-' + c.why : 'faint') : c.cat) + (seen && sel && !match(c) ? ' dimmed' : '');
       });
       const done = view !== 'raw' && shown >= cells.length;
+      Object.values(statEls).forEach(({ el }) => { el.disabled = !done; });
       adds.forEach((a) => { a.className = 'cg-cell ' + (done ? 'add' : 'ghost') + (done && sel && sel !== 'add' ? ' dimmed' : ''); });
       const cnt = { keep: 0, rev: 0, del: 0 };
       if (view !== 'raw') cells.forEach((c, i) => { if (i < shown) cnt[c.cat] += 1; });
@@ -450,11 +451,11 @@
       whys.style.display = view === 'why' ? '' : 'none';
       detail.textContent = '';
       const w = WHY.filter((x) => x.k === sel)[0];
-      if (view === 'raw') detail.append(h('h4', null, 'AI 交上来 230 条'), h('p', { html: '每个方块是一条用例。光看这一片，分不出哪条能用、哪条该删。点上面的<b>「评审之后」</b>，看资深测试逐条过完是什么样。' }));
+      if (view === 'raw') detail.append(h('h4', null, '旧版有 230 条用例'), h('p', { html: '每个方块是一条用例。光看这一片，分不出哪条能用、哪条该删。点上面的<b>「评审之后」</b>，看本轮的处理结果。' }));
       else if (w) detail.append(h('h4', null, w.label + ' · ' + w.n + ' 条'), h('p', { html: w.html }), h('div', { class: 'cg-eg' }, chip(w.src, w.src === '示意' ? 'gray' : 'blue', true), w.eg), h('p', { html: '<b>怎么治：</b>' + w.fix }));
       else if (CAT[sel]) detail.append(h('h4', null, CAT[sel].label + ' ' + CAT[sel].n + ' 条'), h('p', { html: CAT[sel].html }));
-      else if (view === 'why') detail.append(h('h4', null, '删掉的 51 条，分五类'), h('p', { html: '点上面任意一类，或者直接点一个彩色方块。你会发现：AI 的问题不是「写错」，而是不知道<b>什么测得了、什么该在这里测、什么别处已经测过</b>。' }));
-      else detail.append(h('h4', null, '230 = 118 + 61 + 51'), h('p', { html: '点上面的数字，或者点左边任意一个方块，看这一类是怎么回事。下面虚线框里的 15 个，是人补上去的。' }));
+      else if (view === 'why') detail.append(h('h4', null, '移出的 51 条，分五类'), h('p', { html: '选择分类或彩色方块，查看哪些应复用旧用例、哪些转专项、哪些还要补条件。' }));
+      else detail.append(h('h4', null, '230 = 118 + 61 + 51'), h('p', { html: '点上面的数字，或者点左边任意一个方块，看这一类是怎么回事。下面虚线框里的 15 个是本轮新增。' }));
     }
     function pick(k) {
       if (view === 'raw' || shown < cells.length) return;
@@ -466,206 +467,325 @@
       if (run) run.dispose();
       const sc = run = scope.child();
       view = v; sel = null; pickSeg.set(v);
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) sweep = false;
       if (!sweep) { shown = cells.length; paint(); return; }
       for (shown = 0; shown < cells.length; shown += 5) { paint(); await sc.sleep(30); }
       shown = cells.length; paint();
     }
     const pickSeg = seg({
-      options: [{ value: 'raw', label: 'AI 交上来的' }, { value: 'rev', label: '评审之后' }, { value: 'why', label: '删掉的拆开看' }],
-      value: 'raw', onChange: (v) => setView(v, v === 'rev'),
+      options: [{ value: 'raw', label: '评审之前' }, { value: 'rev', label: '评审之后' }, { value: 'why', label: '移出原因' }],
+      value: 'rev', onChange: (v) => setView(v, false),
     });
     const st = stage({
       bar: [pickSeg, h('span', { class: 'grow' }), btn('▶ 重放评审', { sm: true, kind: 'primary', onClick: () => setView('rev', true) })],
       body: h('div', { class: 'cg-ledger' },
         h('div', null,
           h('div', { class: 'cg-grid' }, cells.map((c) => c.el)),
-          h('div', { class: 'cg-tl', style: { marginTop: '12px' } }, '评审时人工新增的 15 条'),
+          h('div', { class: 'cg-tl', style: { marginTop: '12px' } }, '本轮评审新增的 15 条'),
           h('div', { class: 'cg-add-box' }, h('div', { class: 'cg-grid' }, adds))),
         h('div', { class: 'col' }, stats, whys, detail)),
-      foot: h('span', { html: '数字是真实的评审台账（AI 闭环试点需求，v2.1 用例评审）。方块的<b>位置</b>是随机排的，只为了好看。' }),
+      foot: h('span', null, '条数来自试点 v2.1 评审台账。方块位置仅作示意，点选后按分类查看。'),
     });
     paint();
-    whenVisible(scope, st.el, () => { if (view === 'raw') setView('rev', true); }, 0.35);
+
     return st.el;
   }
 
-  /* ============ 05B 从 39% 到 86%：做了什么把准确率与采纳率拉上去 ============ */
-  function liftWaterfallStage(scope) {
-    /* Tab 1: 本项目 230 条试点台账 + 5 项工程动作实算跃迁 */
-    function projectLiftTab(el, sc) {
-      const STEPS = [
-        {
-          k: 'raw', lab: '0 · 裸模型盲跑', rate: 36, denom: '示意基线（行业裸跑 30–40%）', tone: 'bad',
-          keep: 20, rev: 16, del: 64, miss: 28,
-          act: '一句话需求 + 单会话连写 300 条，既无业务知识也无校验门禁',
-          gain: '写到后面长上下文幻觉频发、编造接口字段与预期，删除率超 60%，人审改到崩溃。',
+  /* 业务知识示例与交互均在本地运行，切换页签时保留选择。 */
+  function caseKnowledgeLab(scope) {
+    const block = (...kids) => h('div', { class: 'col' }, kids);
+    const line = (...kids) => h('div', { class: 'row' }, kids);
+    const note = (...kids) => h('div', { class: 'ck-note' }, kids);
+    const panel = (...kids) => h('div', { class: 'ck-panel col' }, kids);
+    const row = (label, text) => h('div', { class: 'ck-pair' }, h('b', null, label), h('div', null, text));
+    const status = (tone, label, ...kids) => h('div', { class: 'ck-status' }, chip(label, tone), h('div', null, kids));
+    function choose(label, names, active, change) {
+      const buttons = names.map((name, i) => h('button', {
+        type: 'button', class: i === active ? 'on' : '', 'aria-pressed': String(i === active),
+        onclick() {
+          buttons.forEach((b, j) => {
+            b.classList.toggle('on', i === j);
+            b.setAttribute('aria-pressed', String(i === j));
+          });
+          change(i);
         },
-        {
-          k: 'chunk', lab: '① 拆小会话 + 编号契约', rate: 48, denom: '止住长上下文幻觉', tone: 'orange',
-          keep: 28, rev: 20, del: 52, miss: 22,
-          act: '单会话只写 ~10 条，所有会话共用同一份 feature_id 契约，汇总去重',
-          gain: '消灭后半段编造字段与口径漂移；每个功能点正反可追溯，漏项一眼可查。',
-        },
-        {
-          k: 'kb', lab: '② 挂三类知识底座', rate: 62, denom: 'LLM-Wiki + CodeGraph + 查库真参', tone: 'warn',
-          keep: 38, rev: 24, del: 38, miss: 16,
-          act: '业务口径翻 Wiki、改动影响查 CodeGraph、环境真实 ID 查库/调接口现拿，不许猜',
-          gain: '干掉「脱离业务瞎编参数」的主丢分项，用例从泛泛而谈变成贴合真实环境。',
-        },
-        {
-          k: 'matrix', lab: '③ 测试点先行 + 8 维矩阵', rate: 71, denom: '漏项率压至 7.7%（15/194）', tone: 'blue',
-          keep: 45, rev: 26, del: 29, miss: 8,
-          act: '先拆轻量测试点核对范围，再按「正向/边界/异常/并发/幂等/权限/串联/历史缺陷」逐格展开',
-          gain: '把资深测试经验反解为矩阵列，试点最终仅漏 15 条（7.7%），计划贡献率达 92.3%（179/194）。',
-        },
-        {
-          k: 'pilot', lab: '④ 双道自检 + 契约占位（试点实测）', rate: 77.8, denom: '真实台账：179 / 230（直留 51.3% + 修订 26.5%）', tone: 'aqua',
-          keep: 51.3, rev: 26.5, del: 22.2, miss: 7.7, real: true,
-          act: '脚本校验器拦格式/空断言 + 独立 Review Agent 查漏 + 新接口未定字段打占位符禁盲猜',
-          gain: '送审 230 条里 0 条格式错、保留 118（51.3%）+ 修订 61（26.5%）= 77.8% 可用；同步把新接口 400 返工前置拦截。',
-        },
-        {
-          k: 'gate', lab: '⑤ 门禁前拦 26 条纯废用例（实账推演）', rate: 87.7, denom: '剔除 12 重复 + 10 已有能力 + 4 需求未定义 → 179 / 204', tone: 'good',
-          keep: 57.8, rev: 29.9, del: 12.3, miss: 7.7,
-          act: '把删掉 51 条里的 26 条纯噪声（重复 12 + 已有通用能力 10 + 需求未定义 4）拦在人审之前',
-          gain: '同批 179 条有效用例不变，送审分母由 230 压到 204，可用采纳率直跃 87.7%，人审负荷立降 11.3%（余下 25 条分流人工/专项台账）。',
-        },
-      ];
-      let cur = 4;
-      const pills = h('div', { class: 'cg-wf-pills' });
-      const stack = h('div', { class: 'cg-stack' });
-      const kpis = h('div', { class: 'grid c4' });
-      const detail = h('div', { class: 'cg-verdict' });
-      const btns = STEPS.map((s, i) => {
-        const b = h('button', { type: 'button', class: 'cg-wf-btn tone-' + s.tone, onclick: () => { cur = i; paint(); } },
-          h('b', null, s.lab),
-          h('span', { class: 'mono' }, s.rate + '%'));
-        pills.appendChild(b);
-        return b;
-      });
-
-      function paint() {
-        const s = STEPS[cur];
-        btns.forEach((b, i) => b.classList.toggle('on', i === cur));
-        stack.textContent = '';
-        [
-          ['直接保留', s.keep, 'good'],
-          ['修订后用', s.rev, 'warn'],
-          ['评审删除', s.del, 'bad'],
-        ].forEach(([l, v, t]) => {
-          stack.appendChild(h('div', { class: 'cg-seg tone-' + t, style: { width: v + '%' }, title: l + ' ' + v + '%' },
-            v >= 18 ? h('span', { class: 'cg-seg-l' }, l + ' ') : null,
-            h('span', null, v + '%')));
-        });
-        kpis.textContent = '';
-        [
-          ['可用采纳率（留+改）', s.rate + '%', s.real ? '179 / 230 真实台账' : s.denom, s.tone],
-          ['直接保留率（免改）', s.keep + '%', s.real ? '118 / 230 条' : '逐阶抬升示意', s.keep >= 50 ? 'good' : 'blue'],
-          ['送审删除率（噪声）', s.del + '%', s.real ? '51 / 230 条' : '越低越不费人眼', s.del <= 20 ? 'good' : s.del <= 30 ? 'warn' : 'bad'],
-          ['关键场景遗漏率', s.miss + '%', s.real ? '15 / 194（测试计划贡献 92.3%）' : '人补 / 终稿用例', s.miss <= 10 ? 'good' : 'orange'],
-        ].forEach(([l, v, n, tone]) => {
-          kpis.appendChild(h('div', { class: 'cg-kpi tone-' + tone }, h('div', { class: 'cg-kpi-v' }, v), h('div', { class: 'cg-kpi-l' }, l), h('div', { class: 'cg-kpi-n' }, n)));
-        });
-        detail.className = 'cg-verdict ' + (s.tone === 'bad' ? 'bad' : s.tone === 'good' || s.tone === 'aqua' ? 'good' : 'warn');
-        detail.innerHTML = '<b>这一步做了什么：</b>' + s.act + '<br><b>带来的变化：</b>' + s.gain;
-      }
-
-      el.append(
-        h('div', { class: 'row', style: { marginBottom: '8px' } },
-          h('span', { class: 'small', style: { color: 'var(--text-2)' } }, '点击每一步看「做了哪件具体工程动作 → 采纳率 / 噪声率 / 漏项率怎么变」：'),
-          h('span', { class: 'grow' }),
-          chip('步骤 ④ 为真实台账 · 前三步为归因推演 · ⑤ 为实账测算', 'gray')),
-        pills,
-        h('div', { class: 'cg-tl', style: { marginTop: '10px' } }, '送审候选构成条（绿=直接保留 · 黄=修订后用 · 红=删除噪声）'),
-        stack,
-        h('div', { style: { marginTop: '10px' } }, kpis),
-        h('div', { style: { marginTop: '10px' } }, detail));
-      paint();
+      }, name));
+      return h('div', { class: 'seg', role: 'group', 'aria-label': label }, buttons);
     }
 
-    /* Tab 2: 团队生产大盘突破 60% 瓶颈实测（66.3% → 86% 采纳 / 30% → 85.13% 渗透） */
-    function prodBreakthroughTab(el, sc) {
-      let mode = 'new', run = null;
-      const svgBox = h('div', { class: 'cg-svg-box' });
-      const msg = h('div', { class: 'cg-verdict' });
-
-      function draw() {
-        if (run) run.dispose();
-        const my = run = sc.child();
-        svgBox.textContent = '';
-        const d = diagram({ w: 920, h: 218 });
-        if (mode === 'old') {
-          d.node('n0', { x: 100, y: 98, w: 158, h: 64, label: '纯文本 PRD 输入', sub: 'PRD 提供率仅 24.9%\n截图需求被丢弃', icon: '📄', tone: 'gray' });
-          d.node('n1', { x: 340, y: 98, w: 168, h: 64, label: '统一知识库混召回', sub: '跨业务术语串味\nRAG 幻觉放大', icon: '🌫️', tone: 'orange' });
-          d.node('n2', { x: 584, y: 98, w: 168, h: 64, label: '一步直出脑图用例', sub: '理解与生成抢上下文\n漏边界/异常/联动', icon: '⚡', tone: 'red' });
-          d.node('n3', { x: 824, y: 98, w: 154, h: 64, label: '卡在 60%–66.3%', sub: '需求渗透率仅 30%', icon: '🧱', tone: 'bad' });
-          d.edge('e0', 'n0', 'n1', { label: '信息不全', labelDy: 16 });
-          d.edge('e1', 'n1', 'n2', { label: '混入噪声', labelDy: 16 });
-          d.edge('e2', 'n2', 'n3', { label: '主流程触顶', labelDy: 16 });
-          d.badge('n3', '采纳卡死', 'red');
-          svgBox.appendChild(d.svg);
-          msg.className = 'cg-verdict bad';
-          msg.innerHTML = '<b>旧链路为什么卡在 ~60%–66.3%？</b>四个硬病根：① 跨业务混在统一知识库召回串味；② 需求进来直接生成、理解与生成抢上下文；③ 真实业务 PRD 提供率仅 <b>24.9%</b>，大量红框图/群截图读不了；④ 套件型产品上下游多，边界/异常/联动场景严重缺位。';
-          loop(my, async () => {
-            d.set(['n0', 'n1', 'n2', 'n3'], '');
-            for (let i = 0; i < 3; i++) {
-              d.set('n' + i, 'active');
-              await d.send(my, 'e' + i, { tone: ['gray', 'orange', 'red'][i], r: 7, dur: 500 });
-            }
-            d.set('n3', 'bad');
-            await my.sleep(1000);
-          }, 260);
-        } else {
-          d.node('n0', { x: 96, y: 98, w: 154, h: 66, label: '多模态需求输入', sub: 'PRD/一句话/红框图\nFigma/群截图全解析', icon: '🖼️', tone: 'blue' });
-          d.node('n1', { x: 326, y: 98, w: 164, h: 66, label: '① 需求理解前置', sub: '先拆测试范围分析\n拆开「测什么/怎么测」', icon: '🧭', tone: 'aqua' });
-          d.node('n2', { x: 572, y: 54, w: 184, h: 50, label: '② 垂类业务知识隔离', sub: '只在本业务专属空间召回', icon: '🗂️', tone: 'violet' });
-          d.node('n3', { x: 572, y: 146, w: 184, h: 50, label: '③ 历史缺陷边界库', sub: '置信度>0.9 · 边界/异常/联动', icon: '🛡️', tone: 'orange' });
-          d.node('n4', { x: 826, y: 98, w: 150, h: 66, label: '86% 采纳 · 85% 渗透', sub: '结构化输出初稿\n嵌入工单流触发', icon: '🚀', tone: 'good' });
-          d.edge('e0', 'n0', 'n1', { label: '多模态提炼', labelDy: 16 });
-          d.edge('e1a', 'n1', 'n2', { fromOff: -12, label: '按模块路由', labelDy: -13 });
-          d.edge('e1b', 'n1', 'n3', { fromOff: 12, label: '风险要点', labelDy: 15 });
-          d.edge('e2a', 'n2', 'n4', { toOff: -12, label: '精准注入', labelDy: -13 });
-          d.edge('e2b', 'n3', 'n4', { toOff: 12, label: '补齐风险', labelDy: 15 });
-          d.badge('n4', '采纳 +19.7pp', 'good');
-          svgBox.appendChild(d.svg);
-          msg.className = 'cg-verdict good';
-          msg.innerHTML = '<b>四处定向改造后实测跃迁：</b>① 多模态截图解析 + 理解前置把碎片需求拉进链路，<b>需求渗透率 30% → 85.13%（+55.13pp）</b>；② 垂类隔离 + 从历史缺陷按「触发条件/影响面/复现路径」抽出的边界/异常/联动问答对（按产品+模块过滤后语义匹配），把<b>采纳率从 66.3% 推至 86%（+19.7pp）</b>！';
-          loop(my, async () => {
-            d.set(['n0', 'n1', 'n2', 'n3', 'n4'], '');
-            d.set('n0', 'active');
-            await d.send(my, 'e0', { tone: 'blue', r: 7, dur: 480 });
-            d.set('n1', 'hot');
-            d.send(my, 'e1a', { tone: 'violet', r: 7, dur: 480 });
-            await d.send(my, 'e1b', { tone: 'orange', r: 7, dur: 480 });
-            d.set(['n2', 'n3'], 'active');
-            d.send(my, 'e2a', { tone: 'violet', r: 7, dur: 480 });
-            await d.send(my, 'e2b', { tone: 'orange', r: 7, dur: 480 });
-            d.set('n4', 'good');
-            await my.sleep(1000);
-          }, 260);
+    let format = 0, wrongSummary = false;
+    function storage(el) {
+      const preview = h('div', { 'aria-live': 'polite' });
+      function show(i) {
+        format = i;
+        if (i === 0) {
+          preview.replaceChildren(block(
+            line(chip('现有做法', 'aqua'), h('b', null, '手动运行任务规则.md')),
+            note('WIKI-TASK-01 · 生效中 · 来源为验收条款 R1–R3 和接口契约 v2'),
+            row('R1', '操作者须有项目写权限。'),
+            row('R2', '已下线任务默认拒绝运行，返回 TASK_STATUS_INVALID。'),
+            row('R3', '例外仅限演练环境。有效白名单内的任务传 dry_run=true，可只读试跑一次，返回 DRY_RUN_OK。'),
+            note('关联页　任务生命周期状态机 · 白名单管理 · RunTaskNow 契约')
+          ));
+          return;
         }
+        const check = h('div', { role: 'status' });
+        const simulate = h('input', { type: 'checkbox', onchange: validate });
+        simulate.checked = wrongSummary;
+        function validate() {
+          wrongSummary = simulate.checked;
+          check.replaceChildren(wrongSummary
+            ? status('bad', '拦截', '摘要写了必填，v2 契约允许省略。修正摘要，撤回“缺参必失败”的用例。')
+            : status('good', '一致', '摘要和契约都允许省略 dry_run，省略时按 false 处理。'));
+        }
+        preview.replaceChildren(block(
+          line(chip('改进建议', 'violet'), h('b', null, '把规则拆成可校验的字段')),
+          code('id: R3\nsource: 验收 R3 + RunTaskNow@v2\nwhen: [有写权限, 已下线, 演练环境, 白名单有效, dry_run=true]\nexpect: DRY_RUN_OK\ndry_run: {required: false, default: false}'),
+          note('合入前校验规则编号、来源和适用版本，再逐项对照原始契约。'),
+          h('label', { class: 'ck-check' }, simulate, '模拟目录摘要误写成“dry_run 必填”'), check
+        ));
+        validate();
       }
+      el.append(block(
+        line(chip('示意需求', 'blue'), h('b', null, '已下线的任务还能点「重跑」吗？')),
+        h('div', { class: 'grid c2' },
+          block(h('h4', null, 'Git 仓库里的三处记录'),
+            row('原文', 'raw/ 只读留档，保留评审通过的需求和接口契约。'),
+            row('正文', 'wiki/ 按业务主题写 Markdown。页头记录 ID、模块、别名、来源、负责人和状态，正文把前提、规则、例外写在一起。'),
+            row('索引', 'index.md 登记摘要和路径。术语表把「重跑」「手动运行」映射到 RunTaskNow。'),
+            note('目录帮助找页，断言要回到对应版本的验收条款或契约。运行时的任务 ID 从环境现查。')),
+          panel(line(choose('知识表示方式', ['规则卡', '机器校验示例'], format, show)), preview))
+      ));
+      show(format);
+    }
 
-      el.append(
-        h('div', { class: 'row', style: { marginBottom: '10px' } },
-          seg({ options: [{ value: 'old', label: '🔴 旧链路（卡 66.3%）' }, { value: 'new', label: '🟢 改造后（实测 86%）' }], value: 'new', onChange: (v) => { mode = v; draw(); } }),
-          h('span', { class: 'grow' }),
-          chip('数据平台 QA 团队生产实测口径', 'aqua')),
-        svgBox,
-        h('div', { style: { marginTop: '10px' } }, msg),
-        h('div', { style: { marginTop: '12px' } }, bars(sc, { max: 100, items: [
-          { label: 'AI 手工用例采纳率 · 改造前 Q1 基线', value: 66.3, display: '66.3%', note: '仅靠统一召回与主流程覆盖触顶', tone: 'gray' },
-          { label: 'AI 手工用例采纳率 · 改造后实测', value: 86, display: '86.0%（+19.7pp）', note: '垂类隔离 + 理解前置 + 边界/异常/联动知识库', tone: 'good' },
-          { label: 'AI 需求渗透率 · 改造前 Q1 基线', value: 30, display: '30.0%', note: '真实业务 PRD 提供率仅 24.9%', tone: 'gray' },
-          { label: 'AI 需求渗透率 · 改造后实测', value: 85.13, display: '85.13%（+55.13pp）', note: '多模态识别红框图/群截图 + 嵌入工单流触发', tone: 'aqua' },
-        ] })),
-        h('div', { class: 'cg-mini-note', style: { marginTop: '8px' }, html: '<b>⚠️ 同步如实讲局限：</b>① 业务垂类知识需防陈旧腐化；② 复杂密集表格截图仍需人工抽检；③ 理解阶段拆偏会带偏整批用例；④ 初期缺陷少的新业务要先“养”一段时间数据。' }));
-      draw();
+    const sources = [
+      ['手动运行规则', '验收 R1–R3 · 写权限、默认拦截与试跑例外'],
+      ['RunTaskNow 契约', 'v2 · dry_run 可选，默认 false，含返回码'],
+      ['任务生命周期状态机', '验收 S1 · 只读试跑不恢复定时调度'],
+      ['白名单管理', '验收 W1 · 最长有效 24 小时，到期自动回收'],
+    ];
+    const claims = [
+      ['省略 dry_run，按普通重跑拒绝，返回 TASK_STATUS_INVALID。', [0, 1], 'R2 + v2'],
+      ['白名单有效，传 dry_run=true，返回 DRY_RUN_OK。', [0, 1], 'R3 + v2'],
+      ['试跑成功后回读，任务仍为 OFFLINE，定时调度仍关闭。', [0, 1, 2], 'R3 + v2 + S1'],
+      ['白名单已到期，再传 dry_run=true 也应拒绝。', [0, 1, 3], 'R2、R3 + v2 + W1'],
+    ];
+    let route = 0;
+    const picked = new Set([0, 1]);
+    function retrieval(el) {
+      const path = h('div', { class: 'ck-note', 'aria-live': 'polite' });
+      const result = h('div', { class: 'col', 'aria-live': 'polite' });
+      const boxes = sources.map(([title, detail], i) => {
+        const input = h('input', { type: 'checkbox', onchange() {
+          if (input.checked) picked.add(i);
+          else picked.delete(i);
+          refresh();
+        } });
+        return h('label', { class: 'ck-check ck-source' }, input, h('div', null, h('b', null, title), note(detail)));
+      });
+      function refresh() {
+        boxes.forEach((box, i) => {
+          box.firstChild.checked = picked.has(i);
+          box.classList.toggle('ck-picked', picked.has(i));
+        });
+        const matches = claims.map(([, deps]) => deps.filter(i => !picked.has(i)));
+        const ready = matches.filter(missing => !missing.length).length;
+        result.replaceChildren(
+          h('b', null, '有依据的断言 ' + ready + ' / ' + claims.length + ' 条'),
+          ...claims.map(([text, , ref], i) => {
+            const missing = matches[i];
+            return missing.length
+              ? status('warn', '缺失', text, note('暂缓生成，缺少' + missing.map(k => sources[k][0]).join('、')))
+              : status('good', '已支持', text, note('依据　' + ref));
+          }),
+          status('violet', '待确认', '请求在到期前发出，到期后才校验，以哪个时刻为准？', note('现有条款未定义，交给需求负责人确认。'))
+        );
+      }
+      function select(ids) {
+        picked.clear();
+        ids.forEach(id => picked.add(id));
+        refresh();
+      }
+      function start(i) {
+        route = i;
+        select(i ? [0, 1, 2] : [0, 1]);
+        explain();
+      }
+      function explain() {
+        path.textContent = route
+          ? '用需求 ID 直达关联页，首轮读到规则、契约和状态机。再从 R3 追到白名单管理页，查有效期。'
+          : '从新需求提取「调度、重跑、已下线」，查别名得到 RunTaskNow。扫 index.md，用 grep 查接口名，筛掉过期或不适用的版本，整篇读规则和契约。沿 R3 追查状态机和白名单有效期。';
+      }
+      el.append(block(
+        line(choose('检索入口', ['新需求 · 还没有需求页', '已有需求页'], route, start)), path,
+        note('本例固定为演练环境、已下线任务、操作者有写权限。勾选读到的证据，看哪些预期可以写进用例。'),
+        note('这里按预设依赖演示断言与依据的关系。实际评估还要记录检索命中、漏查的规则和错误引用。'),
+        h('div', { class: 'grid c2' },
+          block(line(h('b', null, '本轮读取的证据'), chip('交互示例', 'blue')), boxes,
+            line(btn('沿关联补齐', { kind: 'primary', onClick: () => select(sources.map((_, i) => i)) }),
+              btn('回到首轮', { onClick: () => start(route) }))),
+          panel(result)),
+        note('新需求经确认后，把本次采用的规则、来源版本和关联页挂到需求 ID，便于下次复查。')
+      ));
+      explain();
+      refresh();
+    }
+
+    const triggers = [
+      ['变更', '接口调整了错误码，同一轮找出受影响的规则页，7 天内复核。'],
+      ['操作经验', '发现试跑需要额外权限，先核实验收条款，确认后补到原规则页。'],
+      ['需求准出', '关联需求、契约、代码变更、用例和测试报告，整理本次新增的例外。'],
+      ['失败归因', '错误码与预期不符，先核对环境和版本，区分实现缺陷与知识过期。'],
+    ];
+    let trigger = 3, version = 0;
+    function updates(el) {
+      const reason = h('div', { class: 'ck-note', 'aria-live': 'polite' });
+      function showTrigger(i) { trigger = i; reason.textContent = triggers[i][1]; }
+      const decision = h('div', { role: 'status' });
+      function decide(i) {
+        version = i;
+        const choices = [
+          ['warn', '待核实', '保留两份证据，暂停改写断言。先核对请求命中的服务版本、灰度范围和生效时间。'],
+          ['bad', '疑似缺陷', '目标仍执行 v1 契约，保留 TASK_OFFLINE 预期。复现后提缺陷，修复后按原断言重跑。'],
+          ['good', '按版本更新', '已确认 v2 契约获批且对本环境生效。v2 用例按新契约断言 TASK_STATUS_INVALID，v1 仍按原契约回归。'],
+        ];
+        decision.replaceChildren(status(...choices[i]));
+      }
+      el.append(block(
+        line(chip('现有流程', 'aqua'), h('b', null, '哪些信号会触发知识复核？')),
+        line(choose('更新来源', triggers.map(item => item[0]), trigger, showTrigger)), reason,
+        panel(line(chip('冲突示例', 'orange'), h('b', null, '已下线任务普通重跑，错误码变了')),
+          h('div', { class: 'grid c2' },
+            block(h('b', null, '原用例预期 · 冻结契约 v1'), code('TASK_OFFLINE')),
+            block(h('b', null, '本次观察 · 接口实测示意'), code('TASK_STATUS_INVALID'))),
+          note('实测只能描述这次请求的表现。切换核实结果，看看是否需要改动预期。'),
+          line(choose('目标环境的生效版本', ['版本未知', '仍适用 v1', '已确认 v2 生效'], version, decide)), decision),
+        row('人审 MR', '确认规则有变后，附上验收点或契约、版本及生效范围，更新正文和索引。保留旧版供追溯。'),
+        row('回归', '重问“普通重跑返回什么”，检查是否引用了目标版本。再跑普通拒绝和白名单试跑，核对错误码及调度状态。'),
+        line(chip('改进建议', 'violet'), note('接入合并和发版事件，自动创建复核任务。涉及预期的变更仍须人审。'))
+      ));
+      showTrigger(trigger);
+      decide(version);
+    }
+
+    const lab = tabs(scope, [
+      { label: '① 业务知识怎么存', render: storage },
+      { label: '② 新需求怎么召回', render: retrieval },
+      { label: '③ 变更后怎么更新', render: updates },
+    ]);
+    return h('div', { class: 'cg-knowledge' }, lab);
+  }
+
+  /* 两版用例核对、过滤推演与团队前后对照 */
+  function liftWaterfallStage(scope) {
+    function reviewTab(el) {
+      const routes = {
+        conflict: '前置仍写着「第二次成功」，预期却要求「三次都失败」。测试环境只能稳定返回同一种结果，改写后丢失了恢复路径。冻结前要核对前置、步骤和预期能否同时成立。',
+        recover: '保留原测试点。让模拟服务按顺序返回失败、成功。断言总共请求 2 次，最终成功，且没有第 3 次请求。环境暂不支持按序返回时，单列为待补条件。',
+        exhaust: '另建耗尽用例。把前置改成每次都返回可重试的错误。断言首次请求加 2 次重试共 3 次，最终失败，且没有第 4 次请求。恢复路径仍须单独验收。',
+      };
+      const advice = h('div', { class: 'cg-verdict warn', 'aria-live': 'polite' }, routes.conflict);
+      const route = seg({
+        options: [
+          { value: 'conflict', label: '找出矛盾' },
+          { value: 'recover', label: '验证失败后恢复' },
+          { value: 'exhaust', label: '验证重试耗尽' },
+        ],
+        value: 'conflict',
+        onChange: (key) => {
+          advice.className = 'cg-verdict ' + (key === 'conflict' ? 'warn' : 'good');
+          advice.textContent = routes[key];
+        },
+      });
+      el.append(h('div', { class: 'col' },
+        h('div', { class: 'row' }, chip('两版记录核对', 'blue'),
+          h('b', null, '按完整编号对齐 230 条旧版和 194 条新版，179 条沿用编号。')),
+        metrics([
+          { v: '97', u: '条', l: '12 列逐项相同', n: '占旧版 42.2%（97 / 230）', tone: 'good' },
+          { v: '21', u: '条', l: '只改了测试层', n: '与前 97 条合计为台账中的 118 条保留', tone: 'blue' },
+          { v: '61', u: '条', l: '标为修订', n: '45 条改动标题、前置、步骤或预期，另 16 条只改来源或测试层', tone: 'orange' },
+        ]),
+        h('div', { class: 'cg-mini-note' },
+          '61 条修订中，42 条改了预期，33 条改了步骤，12 条改了标题，3 条改了前置。同一条可改多列，不能相加。仅凭编号沿用，无法区分轻改和重写。'),
+        h('div', { class: 'row', style: { marginTop: '6px' } }, chip('匿名示意', 'violet'),
+          h('b', null, '6 条按响应状态码设计的重试用例，改完还在测原来的风险吗？')),
+        cards([
+          { title: '修订前 · 失败后恢复', tone: 'blue',
+            html: '<b>前置</b>　最多重试 2 次，首次失败，第二次成功。<br><b>预期</b>　失败 → 成功，任务成功结束。' },
+          { title: '修订后 · 重试耗尽', tone: 'orange',
+            html: '<b>前置</b>　仍写首次失败，第二次成功。<br><b>预期</b>　失败 → 失败 → 失败，任务失败结束。' },
+        ], 2),
+        h('div', { class: 'row' }, route), advice));
+    }
+
+    function filterTab(el) {
+      const total = 230, retained = 179, blocked = 26, sent = total - blocked;
+      const pct = (n, d) => (100 * n / d).toFixed(1) + '%';
+      const report = h('div', { class: 'col', 'aria-live': 'polite', 'aria-atomic': 'true' });
+      function paint(lost) {
+        const left = retained - lost;
+        const above = left / sent > retained / total;
+        const verdict = !lost
+          ? '即使 26 条都拦对，沿用的编号仍然是 179 个。比例上升来自送审量减少，实际省时还要计入复核成本。'
+          : (above ? '送审后的比例仍高于原先的 77.8%，但' : '送审后的比例已低于原先的 77.8%，且') +
+            '少了 ' + lost + ' 条本会沿用的用例。应逐条检查这些用例是否覆盖了独有风险。';
+        report.replaceChildren(metrics([
+          { v: pct(left, sent), l: '送审后的编号沿用率', n: left + ' / ' + sent + ' 条送审', tone: 'blue' },
+          { v: pct(left, retained), l: '原有 179 条还剩多少', n: left + ' / ' + retained + ' 条沿用', tone: lost ? 'orange' : 'good' },
+          { v: String(blocked - lost), u: '条', l: '准确拦下的原删除项', n: '另有 ' + lost + ' 条被误拦，共拦下 26 条', tone: 'violet' },
+        ]), h('div', { class: 'cg-verdict ' + (lost ? 'warn' : '') }, verdict));
+      }
+      const control = slider({
+        label: '误拦原本会沿用的用例', min: 0, max: blocked, value: 0, step: 1,
+        fmt: (v) => v + ' 条', onInput: paint,
+      });
+      control.input.style.flex = '1 1 120px';
+      const presets = [0, 10, 26].map((n) => btn(n === 0 ? '零误拦' : '误拦 ' + n + ' 条', {
+        sm: true, onClick: () => { control.set(n); paint(n); },
+      }));
+      el.append(h('div', { class: 'col' },
+        h('div', { class: 'row' }, chip('假设推演', 'orange'), h('b', null, '少送审 26 条，沿用率会怎样变化？')),
+        h('div', { class: 'cg-mini-note' },
+          '原记录中有 179 / 230 条沿用编号（77.8%）。假设提前拦下 26 条，送审量固定为 204 条，其余评审结论不变。拖动滑块，改变被误拦的条数。'),
+        control, h('div', { class: 'row' }, presets), report,
+        h('div', { class: 'cg-mini-note on' },
+          '用例条数无法换算成风险覆盖率。上线前先让规则标记候选，照常送审，对照实际删改结果查误拦，再核对关键场景和评审、补写总耗时。')));
+      paint(0);
+    }
+
+    function teamTab(el, sc) {
+      const factors = {
+        input: '把文档和截图整理成可核对的需求点，再展开用例。可跟踪需求缺项、澄清耗时和整批返工次数。',
+        retrieval: '按产品和模块检索历史缺陷，补充触发条件与影响范围。可抽查业务例外是否形成正确断言，以及跨模块场景还需人工补几条。',
+        entry: '在已有工单流程中提供生成入口。可分别跟踪多少需求启动了生成、多少完成了评审、多少最终使用了生成结果。',
+      };
+      const note = h('div', { class: 'cg-verdict', 'aria-live': 'polite' }, factors.input);
+      const pick = seg({
+        options: [
+          { value: 'input', label: '先澄清需求' },
+          { value: 'retrieval', label: '按模块检索' },
+          { value: 'entry', label: '工单内触发' },
+        ],
+        value: 'input', onChange: (key) => { note.textContent = factors[key]; },
+      });
+      el.append(h('div', { class: 'col' },
+        h('div', { class: 'row' }, chip('团队前后对照', 'aqua'), h('b', null, '团队同时改了多个环节，数据与单个需求的评审记录分开看。')),
+        bars(sc, { max: 100, items: [
+          { label: '用例采纳率 · 改造前', value: 66.3, display: '66.3%', tone: 'gray' },
+          { label: '用例采纳率 · 改造后', value: 86, display: '86%', note: '提高 19.7 个百分点', tone: 'good' },
+          { label: '需求渗透率 · 改造前', value: 30, display: '30%', tone: 'gray' },
+          { label: '需求渗透率 · 改造后', value: 85.13, display: '85.13%', note: '提高 55.13 个百分点', tone: 'aqua' },
+        ] }),
+        h('div', { class: 'row', style: { marginTop: '6px' } }, pick), note,
+        h('div', { class: 'cg-mini-note on' },
+          '本页未展示两期的分子、分母和需求构成。无法从前后变化单独算出 Wiki 的增益。要验证它，可固定同一批需求、模型、契约和其他工具，只切换 Wiki，隐藏来源后比较关键风险覆盖、预期错误和人工耗时。')));
     }
 
     return tabs(scope, [
-      { label: '📈 试点台账跃迁：5 步工程动作拆解', render: projectLiftTab },
-      { label: '🚀 生产实测：66.3% → 86% 破壁改造', render: prodBreakthroughTab },
+      { label: '① 两版用例核对', render: reviewTab },
+      { label: '② 过滤 26 条的代价', render: filterTab },
+      { label: '③ 团队改造前后', render: teamTab },
     ]);
   }
 
@@ -852,10 +972,10 @@
             kpis: [
               ['功能用例跃迁', '8% → 60%+', '四阶架构演进，累计生产 120 万+ 条', 'good'],
               ['单元测试采纳', '3% → 80%', '同套方法论延伸至单测生成链路', 'aqua'],
-              ['Few-Shot 黄金数', '3 个样例最优', '实证超过 3 个高质量业务样例后边际递减', 'violet'],
+              ['该案例的示例数量', '3 个样例最优', '本项目需用自己的评测集选择示例数', 'violet'],
             ],
             why: '裸 Prompt 起步仅 8%；拆 Multi-Agent 控质量、精挑 3 个业务范例对齐风格、靠修改反馈自进化，才跨越组织级实用线。',
-            link: '与本页「多角色分工 + 10 组正反例校准 + 改动打标回流」完全同构。',
+            link: '可分别验证分步生成、正反例以及评审反馈的效果。',
           },
           {
             name: '潮流电商 · 分点输入 + 业务 RAG', sub: '公开 AIGC 测试实践 · 省时 ~40%', layout: 'flow4',
@@ -887,13 +1007,13 @@
             ],
             edges: ['导航优先检索', '双周复盘', 'Skills 沉淀', '节点>70%相似', '低缺失率'],
             badges: [[1, '导航>切片', 'violet'], [4, '87.8% / 87.5%', 'good']],
-            note: '2.4 万需求大盘实证：仅靠纯 PRD 贡献上限均值仅 ~60%；补齐 SDD/设计稿/立体建模后突破 87%–90%',
+            note: '按业务实体和跨模块契约补充背景，再检查对边界与例外的覆盖',
             kpis: [
               ['复杂 B 端大盘', '87.77% / 87.48%', '节点级采纳率 87.77%、召回率 87.48%（占比 69.84%）', 'good'],
-              ['同模型四阶上下文', '39.1% → 86%', '同业务同模型：39.1%→55%→80%→86%，全靠上下文供给', 'violet'],
+              ['同模型四阶上下文', '39.1% → 86%', '案例阶段值，不能直接拆成某一项技术的收益', 'violet'],
               ['建模方式对比', '立体 > 平铺 > 切片', '概览+实体+横切契约，中小需求采纳与执行率 90%+', 'aqua'],
             ],
-            why: '扁平向量切片容易丢跨模块关系；把产品建成「概览+实体+核心链路横切」立体图谱并导航优先检索，配合输入去噪（删变更日志/会议纪要），直接突破纯 PRD 60% 天花板。',
+            why: '扁平向量切片容易丢跨模块关系；把产品建成「概览+实体+核心链路横切」立体图谱并导航优先检索，配合输入去噪（删变更日志/会议纪要），可检查跨模块规则是否更完整。',
             link: '指导本页把 LLM-Wiki / CodeGraph 进一步升级为分层实体与链路契约模型。',
           },
           {
@@ -953,7 +1073,7 @@
               ['方法算子化', '可审计覆盖', '消灭「Prompt 空喊边界值却无法验证」的玄学', 'good'],
             ],
             why: '单模型既写又审容易盲区共振，且不擅长组合数学；把方法做成确定性算子 + 独立角色审校，覆盖度才真正可控。',
-            link: '升级本页第 04 节「等价类/状态机/两两组合」向工具算子化演进。',
+            link: '可以结合本页的等价类、状态机和两两组合，检查生成的样本是否覆盖关键分支。',
           },
         ],
       },
@@ -976,7 +1096,7 @@
               ['分支覆盖中位数', '35% → 53%', '深层条件分支覆盖相对提升 ~51%', 'aqua'],
               ['消融实验铁证', '反馈占 ~50% 贡献', '去掉迭代执行反馈后，增量覆盖直接掉一半', 'orange'],
             ],
-            why: '单次盲生成几乎打不穿深层条件分支；把真实覆盖率报告和执行报错回喂给模型做多轮闭环，是最硬核的提准杠杆。',
+            why: '单次盲生成几乎打不穿深层条件分支；把真实覆盖率报告和执行报错回提供给模型做多轮闭环，是最硬核的提准杠杆。',
             link: '对应本页后续「转自动化 → 执行失败报错回流自修」闭环。',
           },
           {
@@ -1071,8 +1191,8 @@
       });
       noteBox.textContent = '';
       noteBox.append(
-        h('div', { class: 'cg-mini-note on' }, h('b', null, '💡 为什么能提上去：'), it.why),
-        h('div', { class: 'cg-mini-note' }, h('b', null, '🔗 与本项目对照：'), it.link));
+        h('div', { class: 'cg-mini-note on' }, h('b', null, '案例中的做法　'), it.why),
+        h('div', { class: 'cg-mini-note' }, h('b', null, '本项目可参考　'), it.link));
     }
 
     const campSeg = seg({
@@ -1081,105 +1201,129 @@
       onChange: (v) => { camp = v; cur = 0; rebuildSubPick(); draw(); },
     });
     const st = stage({
-      bar: [campSeg, h('span', { class: 'grow' }), chip('2024–2026 公开实战与论文实证', 'gray')],
+      bar: [campSeg, h('span', { class: 'grow' }), chip('案例笔记 · 各项目口径不同', 'gray')],
       body: h('div', { class: 'col' }, subPickBox, svgBox, kpiBox, noteBox),
       foot: h('div', { class: 'col' },
-        h('div', { class: 'cg-tl' }, '一张图看懂：国内外大厂与开源项目「改了什么 → 从多少提到多少」实测涨幅榜'),
-        bars(scope, { max: 100, items: [
-          { label: '潮流电商 · 分点输入 + 历史用例 RAG', value: 94, display: '52% → 94%（+42pp）', note: '另需求 72%→85%，省时 ~40%', tone: 'good' },
-          { label: 'TestSprite · MCP 端到端执行自愈闭环', value: 94, display: '42% → 94%（+52pp）', note: '需求端到端通过率', tone: 'good' },
-          { label: '立体产品建模（概览+实体+横切契约）', value: 90, display: '90%+ 采纳与执行率', note: '中小 Feature · 优于扁平切片', tone: 'aqua' },
-          { label: '复杂 B 端企业服务 · 多文档 + 知识库 + 双周复盘', value: 87.8, display: '87.77% 采纳 / 87.48% 召回', note: 'AI 用例集占比 69.84%', tone: 'aqua' },
-          { label: '电商云 · 动态断言校验链路升级', value: 87.53, display: '70% → 87.53%（+17.5pp）', note: '主治「有步骤无有效断言」', tone: 'blue' },
-          { label: '数据中台 · 同模型四阶上下文供给 / 破 60% 改造', value: 86, display: '39.1%→86%（团队 66.3%→86%）', note: '渗透率同步 30%→85.13%', tone: 'violet' },
-          { label: 'CoverUp (TSE 2025) · 覆盖率闭环反馈', value: 81, display: '行覆 62%→81% · 分支 35%→53%', note: '消融证明反馈占一半涨幅', tone: 'blue' },
-          { label: 'Meta TestGen-LLM · 三级机器闸门筛 95%', value: 73, display: '4–5% 良品 → 73% 接受', note: 'ACH 变异杀伤 2.4%→15%', tone: 'orange' },
-          { label: '短视频大厂 · 四阶进化（Prompt→Agent→RAG→自进化）', value: 60, display: '8% → 60%+（单测 3%→80%）', note: '累计生成 120 万+ 条', tone: 'violet' },
-        ] })),
+        h('span', null, '阅读时先分清分母。工程师接受的建议、能执行的脚本和被覆盖的分支分别回答不同问题。'),
+        h('span', null, '可核对的研究　',
+          h('a', { href: 'https://arxiv.org/html/2404.12772v1', target: '_blank', rel: 'noopener noreferrer' }, 'RAGTAG 的场景生成与专家评审'),
+          '　·　', h('a', { href: 'https://arxiv.org/html/2504.07244v1', target: '_blank', rel: 'noopener noreferrer' }, 'AutoUAT 的使用反馈与选择偏差'))),
     });
     rebuildSubPick();
     draw();
     return st.el;
   }
 
-  /* ============ 14 面试教练：被问「采纳率从多少提到多少」怎么答 ============ */
+  // 每个对照只改动一种输入。C 是诊断召回的旁路，D 回到 B 的自动检索。
+  function wikiComparison() {
+    const groups = {
+      A: ['基础材料', '使用生成当时的需求、技术方案和接口契约。关闭业务 Wiki、历史缺陷和存量用例检索。'],
+      B: ['自动查 Wiki', '在 A 组基础上开启现有 Wiki 检索，逐条记录选中的规则、版本与引用它的断言。'],
+      C: ['QA 选规则', '用 QA 预先在同一份 Wiki 里选出的规则替换自动召回结果。只给规则，不给用例和答案。'],
+      D: ['补历史缺陷', '回到 B 组，再引入同产品、同模块的历史缺陷，提取触发条件、影响范围和复现路径。'],
+      E: ['查覆盖和环境', '在 D 组上查询已有用例和测试环境能力。已覆盖的建议复用，暂时造不出的登记受阻或转专项。'],
+    };
+    const questions = [
+      ['A', 'B', 'Wiki 有用吗？', '比较有无 Wiki 时的关键规则命中、正确断言和总工时。', '若 B 少漏关键例外、错误预期没有增加，且节省的工时覆盖维护成本，就有理由保留这类规则。'],
+      ['B', 'C', '漏在检索还是生成？', '让自动检索和人工选页使用相同材料与上下文预算。', '若 C 更好，排查别名、索引和依赖漏查。若两组都读到正确规则却写错预期，检查生成与校验。'],
+      ['B', 'D', '历史缺陷能补什么？', '看新增的异常、边界、跨模块用例能否复现既知风险。', '若只多了同义用例，先按触发条件和影响范围去重。不要用本次需求完成后发现的缺陷作输入。'],
+      ['D', 'E', '能少花多少评审时间？', '记录减少的重复数、转专项去向，以及误拦的独有风险。', '评审用时下降后，再把补写、误拦复核和维护时间加回来。若关键风险消失，追查哪条过滤规则拦掉了它。'],
+    ];
+    const box = h('div', { class: 'col', 'aria-live': 'polite' });
+    const renderGroup = (key) => h('div', { class: 'cg-group' },
+      h('div', { class: 'row' }, h('b', { class: 'cg-letter' }, key), h('strong', null, groups[key][0])),
+      h('div', { class: 'small' }, groups[key][1]));
+    const choices = questions.map(([a, b, label], i) => h('button', {
+      type: 'button', class: 'cg-compare-choice', onclick: () => select(i),
+    }, h('span', null, a + ' / ' + b), label));
+    function select(i) {
+      const [a, b, , measure, explanation] = questions[i];
+      choices.forEach((choice, n) => choice.setAttribute('aria-pressed', String(n === i)));
+      box.replaceChildren(h('div', { class: 'cg-groups' }, renderGroup(a), renderGroup(b)),
+        h('div', { class: 'cg-observe' }, h('b', null, '观察指标'), h('span', null, measure)),
+        h('div', { class: 'cg-verdict' }, explanation));
+    }
+    select(0);
+    const guard = h('div', { class: 'cg-checks' });
+    const advice = h('div', { class: 'cg-verdict', 'aria-live': 'polite' });
+    const checks = [
+      ['只用首轮生成时的资料', '移除事后补写的需求索引、最终用例、验收报告和复盘。无法还原快照时用新需求做前瞻对照。'],
+      ['固定模型、提示词和预算', '保留同一份代码图和实时查询权限。两组使用相同生成、校验与评审流程，仅切换待测输入。'],
+      ['独立列风险并盲评', 'QA 先列关键风险，再隐藏组别、打乱顺序评审。按需求配对统计，零产出的需求也保留。'],
+    ];
+    const inputs = checks.map(([label]) => {
+      const input = h('input', { type: 'checkbox', onchange: validate });
+      guard.append(h('label', null, input, label));
+      return input;
+    });
+    function validate() {
+      const missing = inputs.findIndex(input => !input.checked);
+      const done = inputs.filter(input => input.checked).length;
+      advice.className = 'cg-verdict ' + (missing < 0 ? 'good' : 'warn');
+      advice.textContent = done + ' / 3　' + (missing < 0
+        ? '可以开始盲评。按需求比较原样采用、轻改、重写、错断言、独立风险覆盖与总工时，再报告样本量和差异。勾选不会运行线上实验。'
+        : checks[missing][1]);
+    }
+    validate();
+    return stage({
+      bar: [h('b', null, '选择要验证的问题'), h('span', { class: 'grow' }), chip('实验设计 · 暂无同题实测结果', 'orange')],
+      body: h('div', { class: 'cg-exp' }, h('div', { class: 'cg-choices' }, choices), box),
+      foot: h('div', { class: 'col' }, h('b', null, '实验前自查'), guard, advice),
+    }).el;
+  }
+
+  function caseJumpNav() {
+    return h('nav', { class: 'cg-jumps', 'aria-label': '本页重点' }, [
+      ['cg-knowledge', '知识存储与召回'], ['cg-ledger', '230 条评审记录'], ['cg-revision', '修订与误拦'], ['cg-experiment', '知识库效果验证'], ['cg-interview', '面试追问'],
+    ].map(([id, label]) => h('button', { type: 'button', onclick: () => {
+      const target = document.getElementById(id);
+      target.setAttribute('tabindex', '-1');
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: 'start' });
+    } }, label, h('span', { 'aria-hidden': 'true' }, ' ↓'))));
+  }
+
   function caseGenInterviewCoach(scope) {
     function answerTab(el) {
-      el.append(
-        h('div', { class: 'grid c3' },
-          [
-            {
-              icon: '①', tone: 'aqua', title: '先给真实数字与分子分母',
-              html: '试点需求 <code>230 条</code>评审台账：直接保留 <b>118 条（51.3%）</b>、轻改修订 <b>61 条（26.5%）</b>，合计可用采纳 <b>77.8%（179/230）</b>；资深测试仅补 15 条，<b>测试计划贡献率 92.3%（179/194）、漏项率 7.7%</b>。另 OpenAPI 直生线累计新增 <b>92 条</b>。',
-            },
-            {
-              icon: '②', tone: 'violet', title: '再讲做了哪 5 件事拉上去',
-              html: '裸模型盲跑普遍卡 30–40%，我们靠 5 件事收敛：① <b>拆小会话+编号契约</b>止幻觉；② <b>Wiki+CodeGraph+查库真参</b>补上下文；③ <b>测试点先行+8 维矩阵</b>压漏项到 7.7%；④ <b>脚本校验+独立 Review+契约占位符</b>清零格式错和盲猜 400；⑤ <b>改因打标+门禁前拦 26 条纯废用例</b>（实账可把有效率从 77.8% 推到 <b>87.7%</b>）。',
-            },
-            {
-              icon: '③', tone: 'good', title: '最后拔高到团队大盘与业界共识',
-              html: '结合数据平台生产演进（<b>采纳率 66.3%→86%、渗透率 30%→85.13%</b>）与大厂实践（同模型上下文 <b>39.1%→86%</b>、潮流电商 <b>52%→94%</b>、短视频 <b>8%→60%+</b>、Meta 三级闸门 <b>73%</b>）：点透「<b>纯 PRD 上限 ~60%，拉高采纳率靠的是上下文垂类隔离 + 理解前置 + 机器闸门 + 缺陷回流，而不是盲目换模型</b>」。',
-            },
-          ].map((c) => h('div', { class: 'card col', style: { borderTop: '3px solid var(--c-' + (c.tone === 'good' ? 'green' : c.tone) + ')' } },
-            h('div', { class: 'row' }, chip('第 ' + c.icon + ' 步', c.tone), h('b', null, c.title)),
-            h('p', { class: 'small', style: { color: 'var(--text-2)', margin: 0 }, html: c.html })))));
+      el.append(h('div', { class: 'col' },
+        callout('say', '面试官问「你们的采纳率到底是多少？」',
+          '我会把团队数据和单个试点分开讲。团队同时改了需求理解、业务检索和工单入口，采纳率从 <b>66.3% 到 86%</b>。另一次试点按用例编号对齐了两版记录。230 条里有 118 条保留原测试内容，另有 61 条修订后沿用。<b>77.8% 是这轮的编号沿用率</b>。其中有 42 条改过预期，单凭这个比例无法判断省了多少人力。'),
+        h('div', { class: 'cg-verdict good' }, '举一个评审例子。原来要验证首次失败后能恢复，修改后变成连续失败直到重试耗尽。编号没变，风险却变了。我会把两条路径分开，环境暂时构造不了的继续跟踪。')));
     }
-
-    function leverSummaryTab(el) {
-      el.append(cards([
-        { icon: '🗂️', title: '杠杆 1 · 上下文供给 > 换模型', tone: 'blue', html: '2.4 万需求实证纯 PRD 信息上限均值仅 <b>60%</b>；同模型靠上下文治理可实现 <b>39.1%→86%</b>。核心是垂类物理隔离（防串味）+ 立体产品建模（概览/实体/横切契约）+ 多模态识图。' },
-        { icon: '🧭', title: '杠杆 2 · 拆开「测什么」和「怎么测」', tone: 'aqua', html: '不要一口气把巨型 PRD 丢给模型吐 200 条。先做<b>需求理解前置 / 分点输入 / 测试点先行</b>让 QA 2 分钟定方向再展开，潮流电商实测从 <b>52% → 94%</b>。' },
-        { icon: '🛡️', title: '杠杆 3 · 给文本用例造一台「编译器」', tone: 'violet', html: 'Meta TestGen-LLM 机器先筛 95% 才换来 73% 接受率。把格式、实体存在、空断言、重复用例全在机器侧拦完，把人审负荷压减一半。' },
-        { icon: '🔁', title: '杠杆 4 · 历史缺陷与执行反馈双闭环', tone: 'good', html: 'CoverUp 消融证明执行反馈占一半覆盖涨幅；线上/历史缺陷按「触发条件+影响面+复现路径」抽成边界库，才是突破 60% 主流程天花板的胜负手。' },
-      ]));
-    }
-
-    function flipTab(el) {
-      const PITS = [
-        { bad: '「我们换了最新旗舰模型 + 调优 Prompt，用例采纳率就从 40% 飙到了 85%」', ok: '面试官一问消融就穿帮：<b>纯 PRD 信息上限仅 ~60%</b>，换模型边际收益很低。真正拉动跃迁的是<b>业务垂类知识隔离、多模态识图、测试点先行、历史缺陷边界库和机器前置闸门</b>。' },
-        { bad: '「我们的用例采纳率有 95%，基本不用人写了」', ok: '先报<b>分子分母和口径</b>：区分「不改直用（51.3%）、留+轻改（77.8%）、测试计划贡献（92.3%）」；95%–100% 往往是把大幅重写算采纳或评审橡皮图章，真正北极星要看<b>有效缺陷检出率</b>。' },
-        { bad: '「全新接口我们让 AI 去参考线上流量或隔壁相似接口来造入参」', ok: '严禁！全新接口零线上流量，参考隔壁接口会直接编造非法字段（400 返工）。正解是<b>把入参来源换成 OpenAPI 契约 + 缺失字段打 <code>CONTRACT_PLACEHOLDER</code> 停在设计门禁</b>，代码合入后再回填清零。' },
-        { bad: '「把公司所有历史文档、会议纪要全灌进一个大向量库做 RAG 就行」', ok: '大杂烩 RAG 是跨业务串味和幻觉的头号元凶！必须<b>输入先去噪</b>（删变更日志/会议纪要/未来规划），知识按<b>业务垂类物理隔离</b>，优先用「概览+实体+横切契约」导航式检索。' },
+    function drill(el) {
+      const prompts = [
+        ['新需求没有 Wiki 页怎么办？', '从需求提取模块、对象、动作、状态和接口。扩展别名，查目录和正文，再沿依赖找例外。先列出每个测试点的证据和缺口，审核后再保存关联。'],
+        ['查到的和实测不一样，信谁？', '我会核对版本和适用环境。已确认的验收条款决定预期，运行记录描述现状。冲突保留两边证据，先暂停对应的验收断言。'],
+        ['怎么证明 Wiki 值得维护？', '我会先做同题盲评。分别关掉、自动召回和人工指定 Wiki 规则。对比关键风险、错误预期和评审补写耗时，另计维护成本。这个对照还没有稳定的实测结果。'],
+        ['AI 生成的接口用例有多少？', '个人开发的 OpenAPI 生成流程累计新增 92 条接口用例。这条线单独计数，不并入试点的 230 条。'],
       ];
-      const grid = h('div', { class: 'grid c2' });
-      PITS.forEach((p, idx) => {
-        let flipped = false;
-        const body = h('div', { class: 'small', style: { color: 'var(--text-2)' } });
-        const tag = h('span');
-        const c = h('button', { type: 'button', class: 'card cg-flip bad', onclick: () => { flipped = !flipped; paint(); } },
-          h('div', { class: 'row' }, tag, h('span', { class: 'grow' }), h('span', { class: 'small muted' }, '点卡片翻面 ↻')),
-          body);
-        function paint() {
-          c.classList.toggle('bad', !flipped);
-          c.classList.toggle('good', flipped);
-          tag.textContent = '';
-          tag.appendChild(chip(flipped ? '✅ 高分答法 #' + (idx + 1) : '❌ 别这么说 #' + (idx + 1), flipped ? 'good' : 'bad'));
-          body.innerHTML = flipped ? p.ok : '<b>' + p.bad + '</b>';
-        }
-        paint();
-        grid.appendChild(c);
-      });
-      el.append(h('p', { class: 'small muted', style: { marginBottom: '10px' } }, '点下面四张高频追问红牌，翻面看资深面试官最认可的硬核答法：'), grid);
+      el.append(h('div', { class: 'grid c2' }, prompts.map(([q, a]) => {
+        const content = h('span', null, q);
+        const tip = h('small', { class: 'muted' }, '查看答法 ↻');
+        const card = h('button', { type: 'button', class: 'card cg-flip', 'aria-pressed': 'false', onclick: () => {
+          const reveal = card.classList.toggle('good');
+          card.setAttribute('aria-pressed', String(reveal));
+          content.textContent = reveal ? a : q;
+          tip.textContent = reveal ? '返回问题 ↻' : '查看答法 ↻';
+        } }, content, tip);
+        return card;
+      })));
     }
-
-    return tabs(scope, [
-      { label: '🎤 「从多少提到多少」三步答法', render: answerTab },
-      { label: '🧭 追问「业界核心杠杆」', render: leverSummaryTab },
-      { label: '🕳️ 四个必避话术坑（点翻牌）', render: flipTab },
-    ]);
+    return tabs(scope, [{ label: '用一轮评审讲清楚', render: answerTab }, { label: '四个常见追问 · 点卡片翻面', render: drill }]);
   }
+
 
   /* ============ 11 指标体系与突破「55% 采纳率撞墙」实验室 ============ */
   function caseGenMetricsLab(scope) {
     /* Tab 1: 四层指标体系 + 三个采纳率分母辨析 */
     function metricsHierarchyTab(el) {
-      let genN = 100, keepDirect = 42, lightEdit = 24, rewriteN = 14, delN = 20, humanAdd = 12;
+      const genN = 100;
+      let keepDirect = 42, lightEdit = 24, rewriteN = 14, humanAdd = 12;
       const mBox = h('div', { class: 'grid c4' });
       const warnBox = h('div', { class: 'cg-verdict' });
 
       function paint() {
         const remain = Math.max(0, genN - keepDirect - lightEdit - rewriteN);
-        delN = remain;
         const planTotal = keepDirect + lightEdit + rewriteN + humanAdd;
         const strictAdopt = genN ? (keepDirect / genN) * 100 : 0;
         const usableAdopt = genN ? ((keepDirect + lightEdit) / genN) * 100 : 0;
@@ -1189,30 +1333,27 @@
 
         mBox.textContent = '';
         [
-          ['直接采纳候选率', strictAdopt.toFixed(1) + '%', keepDirect + ' / ' + genN + '（分母：AI 总生成）', strictAdopt >= 55 ? 'good' : 'blue'],
+          ['直接采纳率', strictAdopt.toFixed(1) + '%', keepDirect + ' / ' + genN + '（分母：AI 总生成）', strictAdopt >= 55 ? 'good' : 'blue'],
           ['可用采纳率（留+轻改）', usableAdopt.toFixed(1) + '%', (keepDirect + lightEdit) + ' / ' + genN + '（剔除大幅重写）', usableAdopt >= 70 ? 'good' : usableAdopt >= 55 ? 'warn' : 'bad'],
-          ['注水采纳率（含重写）', inflatedAdopt.toFixed(1) + '%', (keepDirect + lightEdit + rewriteN) + ' / ' + genN + '（把重写算采纳）', rewriteRatio > 15 ? 'bad' : 'gray'],
+          ['若计入重写', inflatedAdopt.toFixed(1) + '%', (keepDirect + lightEdit + rewriteN) + ' / ' + genN + '（把重写算采纳）', rewriteRatio > 15 ? 'bad' : 'gray'],
           ['测试计划贡献率', contribRate.toFixed(1) + '%', (keepDirect + lightEdit) + ' / ' + planTotal + '（分母：含人补 ' + humanAdd + ' 条）', 'violet'],
         ].forEach(([l, v, n, tone]) => {
           mBox.appendChild(h('div', { class: 'metric tone-' + tone }, h('div', { class: 'mv' }, v), h('div', { class: 'ml' }, l), h('div', { class: 'mn' }, n)));
         });
 
-        const fakeHigh = inflatedAdopt >= 92 && rewriteRatio > 15;
-        warnBox.className = 'cg-verdict ' + (fakeHigh || rewriteRatio > 20 ? 'bad' : usableAdopt >= 70 ? 'good' : 'warn');
-        warnBox.innerHTML = rewriteRatio > 20
-          ? '<b>⚠️ 抓到口径注水！</b>如果把 <b>' + rewriteN + ' 条大幅重写</b>也算进采纳，数字立刻虚高到 <b>' + inflatedAdopt.toFixed(1) + '%</b>，其实真正省人力的只有 <b>' + usableAdopt.toFixed(1) + '%</b>。记住铁律：<b>分母不同禁止混算，重写绝不计入直接采纳；采纳率逼近 100% 往往不是模型完美，而是橡皮图章式评审！</b>'
-          : '<b>三条度量纪律：</b>① 任何百分比必须带分子分母（不同层的指标禁止相乘）；② 代理指标不升格——「采纳率」不等于「省了多少人日」；③ <b>北极星指标</b>应锚定在「进入资产库并在后续真正拦截过至少 1 次真实缺陷的用例数」（Google 大规模 CI 公开数据：历史用例中真正抓到过 Bug 的仅占 <b>1.23%</b>，盲目多生成只会把噪声放大）。';
+        warnBox.className = 'cg-verdict ' + (rewriteRatio > 20 ? 'warn' : '');
+        warnBox.textContent = '100 条候选中，' + remain + ' 条移出，' + rewriteN + ' 条实质重写。把重写纳入分子会增加 ' + rewriteN + ' 个百分点。原样采用和轻改需保留测试意图，总耗时还包括评审和补写。';
       }
 
       let keepSl, lightSl, rewSl;
-      keepSl = slider({ label: '直接保留（不改）', min: 10, max: 75, step: 1, value: keepDirect, fmt: (v) => v + ' 条', onInput: (v) => { keepDirect = Math.min(v, genN - lightEdit - rewriteN); keepSl.set(keepDirect); paint(); } });
+      keepSl = slider({ label: '原样采用', min: 10, max: 75, step: 1, value: keepDirect, fmt: (v) => v + ' 条', onInput: (v) => { keepDirect = Math.min(v, genN - lightEdit - rewriteN); keepSl.set(keepDirect); paint(); } });
       lightSl = slider({ label: '轻改采纳（改参数/措辞）', min: 0, max: 45, step: 1, value: lightEdit, fmt: (v) => v + ' 条', onInput: (v) => { lightEdit = Math.min(v, genN - keepDirect - rewriteN); lightSl.set(lightEdit); paint(); } });
       rewSl = slider({ label: '大幅重写（实际等于人写）', min: 0, max: 35, step: 1, value: rewriteN, fmt: (v) => v + ' 条', onInput: (v) => { rewriteN = Math.min(v, genN - keepDirect - lightEdit); rewSl.set(rewriteN); paint(); } });
       el.append(
         h('p', { class: 'small', style: { color: 'var(--text-2)', marginBottom: '10px' }, html: '拖下面 4 个滑块模拟一批 100 条 AI 生成用例的评审结果（演示数据），亲眼看<b>同一批数据在不同分母和口径下能算出四个差距悬殊的「采纳率」</b>：' }),
         h('div', { class: 'grid c2 cg-sl', style: { marginBottom: '12px' } },
           keepSl, lightSl, rewSl,
-          slider({ label: '资深测试人工补漏', min: 0, max: 40, step: 1, value: humanAdd, fmt: (v) => '+' + v + ' 条', onInput: (v) => { humanAdd = v; paint(); } })),
+          slider({ label: '人工补写', min: 0, max: 40, step: 1, value: humanAdd, fmt: (v) => '+' + v + ' 条', onInput: (v) => { humanAdd = v; paint(); } })),
         mBox,
         h('div', { style: { marginTop: '10px' } }, warnBox),
         h('h4', { style: { margin: '18px 0 8px' } }, '完整四层指标架构 + 反刷分清单'),
@@ -1230,112 +1371,52 @@
       paint();
     }
 
-    /* Tab 2: 突破「55% 采纳率撞墙」动作模拟器 */
-    function adoptionWallTab(el, sc) {
-      const LEVERS = [
-        { id: 'ctx', on: false, title: '① 五源上下文补齐 + G0 准入拒收', sub: 'PRD + 契约 + 代码 diff + 历史 Bug + 线上流量；缺材料直接报错不硬生成', dAdopt: 19, dRecall: 18, dFatigue: -12, dCand: 0, tone: 'blue' },
-        { id: 'stage', on: false, title: '② 需求分级 + 测试点先行（人机协同）', sub: '先让测试在 2 分钟内审完轻量测试点，再按算子化方法展开用例', dAdopt: 11, dRecall: 8, dFatigue: -18, dCand: -10, tone: 'aqua' },
-        { id: 'gate', on: false, title: '③ G1–G5 机器前置闸门（文本用例「编译器」）', sub: '结构合规 + 实体存在性 + 禁止存在性断言 + 语义去重，筛掉垃圾再交人审', dAdopt: 13, dRecall: 4, dFatigue: -42, dCand: -52, tone: 'violet' },
-        { id: 'loop', on: false, title: '④ 评审原因码 + 负样本/正反例飞轮回流', sub: '记录改预期/改步骤/删重复原因，沉淀业务正反例与域隔离知识更新', dAdopt: 9, dRecall: 14, dFatigue: -10, dCand: -8, tone: 'good' },
+    function riskTab(el) {
+      const risks = [
+        ['失败后恢复', '首次出错，第二次成功，停止重试。'],
+        ['重试耗尽', '连续失败三次，达到上限，任务失败。'],
+        ['关闭重试', '首次失败后不再请求，终态失败。'],
+        ['整体超时', '总时限已到，即使次数未用完也不再发出请求。'],
       ];
-      const baseAdopt = 34, baseRecall = 46, baseFatigue = 92, baseCand = 100;
-      const barWrap = h('div', { class: 'col' });
-      const gateRow = h('div', { class: 'cg-g6' });
-      const verdict = h('div', { class: 'cg-verdict' });
-      const btns = [];
-
+      const tasks = [['首次失败后成功', 0], ['持续返回 500', 1], ['持续返回 503', 1], ['关闭重试后失败', 2], ['总时限内未恢复', 3]];
+      const flags = [false, true, true, false, false];
+      const report = h('div', { class: 'col', 'aria-live': 'polite' });
+      const controls = tasks.map(([name], i) => {
+        const input = h('input', { type: 'checkbox', onchange: () => { flags[i] = input.checked; paint(); } });
+        input.checked = flags[i];
+        return h('label', { class: 'row', style: { cursor: 'pointer' } }, input, name);
+      });
       function paint() {
-        let adopt = baseAdopt, recall = baseRecall, fatigue = baseFatigue, cand = baseCand;
-        LEVERS.forEach((lv, i) => {
-          btns[i].classList.toggle('on', lv.on);
-          if (lv.on) { adopt += lv.dAdopt; recall += lv.dRecall; fatigue += lv.dFatigue; cand += lv.dCand; }
-        });
-        adopt = Math.min(92, adopt);
-        recall = Math.min(94, recall);
-        fatigue = Math.max(12, fatigue);
-        cand = Math.max(25, cand);
-
-        barWrap.textContent = '';
-        [
-          ['有效采纳率（留 + 轻改）', adopt, '%', adopt >= 80 ? 'good' : adopt >= 55 ? 'warn' : 'bad'],
-          ['高危边界 / 异常召回率', recall, '%', recall >= 75 ? 'good' : recall >= 60 ? 'aqua' : 'warn'],
-          ['人工评审负担（每 100 候选需人看）', cand, ' 条', cand <= 45 ? 'good' : cand <= 75 ? 'warn' : 'bad'],
-          ['评审疲劳 / 橡皮图章风险', fatigue, '%', fatigue <= 30 ? 'good' : fatigue <= 60 ? 'warn' : 'bad'],
-        ].forEach(([lab, val, u, tone]) => {
-          barWrap.appendChild(h('div', { class: 'cg-pbar tone-' + tone },
-            h('div', { class: 'cg-pbar-h' }, h('span', null, lab), h('b', { class: 'mono' }, val + u)),
-            h('div', { class: 'cg-pbar-t' }, h('i', { style: { width: val + '%' } }))));
-        });
-
-        const GATES = [
-          ['G0 上下文准入', LEVERS[0].on, '五源缺项直接拒收'],
-          ['G1 结构合规', LEVERS[2].on, '五要素齐、断言不含操作'],
-          ['G2 实体可执行', LEVERS[2].on, '入口/接口/字段存在校验'],
-          ['G3 断言质量', LEVERS[2].on, '拦空断言 + 契约/流量取真值'],
-          ['G4 增量与去重', LEVERS[2].on || LEVERS[1].on, '覆盖差值/变异杀伤/语义去重'],
-          ['G5 稳定性过滤', LEVERS[3].on, '剔除强依赖偶发态噪声'],
-          ['G6 人审入库', true, '只审高纯候选 + 原因码留痕'],
-        ];
-        gateRow.textContent = '';
-        GATES.forEach(([name, active, sub]) => {
-          gateRow.appendChild(h('div', { class: 'cg-gnode' + (active ? ' on' : '') },
-            h('b', null, (active ? '✅ ' : '○ ') + name),
-            h('span', null, sub)));
-        });
-
-        const onCnt = LEVERS.filter((x) => x.on).length;
-        verdict.className = 'cg-verdict ' + (adopt >= 80 ? 'good' : adopt >= 55 ? 'warn' : 'bad');
-        verdict.innerHTML = onCnt === 0
-          ? '<b>裸模型直出（34% 采纳）：</b>100 条候选全部砸给人审，测试人员被迫同时当编译器、执行器、去重器和评审员，审到第 40 条注意力崩盘。'
-          : adopt < 60
-            ? '<b>撞上行业经典的「55% 采纳率之墙」：</b>只补 RAG 或只改提示词往往卡在 50%–55%。核心卡点是<b>缺少机器前置闸门与负样本回流</b>。继续点亮右侧动作试试。'
-            : adopt < 80
-              ? '<b>已跨过 55% 门槛（' + adopt + '%）：</b>机器过滤把人要看的条数压下来，评审质量同步跃升。再补齐「' + LEVERS.filter((x) => !x.on).map((x) => x.title.slice(2)).join(' / ') + '」即可冲向 80%+。'
-              : '<b>🚀 突破 80% 高可用区（' + adopt + '% · 演示推演）：</b>上下文准入保下限、测试点先行控方向、G1–G5 闸门把 100 条高噪声候选压缩成高纯精编集交给人审、原因码反哺知识库形成飞轮——这才是持续拉高采纳率与可用率的工程闭环。';
+        const selected = tasks.filter((t, i) => flags[i]);
+        const hit = new Set(selected.map(t => t[1]));
+        report.replaceChildren(h('b', null, selected.length + ' 条用例覆盖 ' + hit.size + ' / ' + risks.length + ' 个测试目标'),
+          ...risks.map(([title, fact], i) => h('div', { class: 'cg-verdict ' + (hit.has(i) ? 'good' : 'warn') },
+            h('b', null, (hit.has(i) ? '已覆盖 · ' : '待补 · ') + title), h('div', { class: 'small' }, fact))));
       }
-
-      const list = h('div', { class: 'col' }, LEVERS.map((lv) => {
-        const b = h('button', { type: 'button', class: 'cg-lever tone-' + lv.tone, onclick: () => { lv.on = !lv.on; paint(); } },
-          h('div', { class: 'cg-lever-t' }, lv.title),
-          h('div', { class: 'cg-lever-s' }, lv.sub));
-        btns.push(b);
-        return b;
-      }));
-
-      el.append(
-        h('div', { class: 'row', style: { marginBottom: '10px' } },
-          h('span', { class: 'small', style: { color: 'var(--text-2)' } }, '行业里大量团队的 AI 用例采纳率都会卡在 <b>55% 那道墙</b>。依次开关下面 4 项工程动作，看指标如何跃迁（演示推演）：'),
-          h('span', { class: 'grow' }),
-          btn('✨ 一键全开', { sm: true, kind: 'primary', onClick: () => { LEVERS.forEach((l) => { l.on = true; }); paint(); } }),
-          btn('↺ 重置', { sm: true, onClick: () => { LEVERS.forEach((l) => { l.on = false; }); paint(); } })),
-        h('div', { class: 'grid c2 cg-top' }, list, h('div', { class: 'card col' }, barWrap, verdict)),
-        h('div', { class: 'cg-tl', style: { marginTop: '14px' } }, '文本用例的「编译器」：G0–G6 七道单一职责闸门（机器先审前 6 关，人只精审第 7 关）'),
-        gateRow);
+      el.append(h('p', { class: 'small' }, '示意数据。假设 500 和 503 触发相同的重试逻辑，勾选左侧场景，看看用例条数与风险覆盖的区别。'),
+        h('div', { class: 'grid c2 cg-top' }, h('div', { class: 'card col' }, h('b', null, '选入测试计划'), controls), report));
       paint();
     }
 
     /* Tab 3: 症状归因调优台 */
     function diagTab(el, sc) {
       const SYMS = [
-        { label: '🧱 采纳率卡 55% 上不去', bad: '反复重写 System Prompt、频繁换更贵的旗舰模型', fix: '先查「五源上下文」缺哪一源（PRD 状态机/接口契约/代码 diff/历史 Bug/线上流量），上线 G0 准入拒收，把「输入不合格」与「AI 效果差」剥离', proof: '同一模型随上下文供给完善，行业实践可从 ~39% 跃升至 80%+' },
-        { label: '🫧 采纳率 98% 但漏测没降', bad: '拿高采纳率汇报邀功，继续鼓励全量生成', fix: '立刻检查反刷分清单：拦截「页面正常显示 / 接口返回 200」存在性断言，监控单条评审速度抓橡皮图章，将北极星改为「生效资产真实缺陷检出率」', proof: 'Google CI 统计仅 1.23% 历史用例抓过真实 Bug；空断言只会放大维护噪声' },
-        { label: '🎯 覆盖率好看却漏高危故障', bad: '继续堆用例条数、只按行覆盖率考核', fix: '改用风险/变异体驱动闸门（如 Meta ACH）：把历史线上事故与资损规则沉淀为必测变异体，方法学算子化（高危模块切 3-way 组合）', proof: 'Meta 同模型从覆盖驱动切到变异驱动，风险变异体杀伤率从 2.4% 升至 15%' },
-        { label: '🔀 跨业务域串味与编造规则', bad: '把全公司文档一股脑塞进同一个向量库做 Top-K 检索', fix: '严格按业务域物理隔离知识库，检索路径绑定具体节点（Event/Entity 可追溯），跨域命中直接丢弃并记录污染率', proof: '引入可追溯索引后，出现幻觉能立刻区分是「召回错了」还是「模型读错了」' },
-        { label: '😫 测试嫌改用例比手写还累', bad: '一次性吐出 200 条完整长用例让人肉逐条改', fix: '改「测试点先行」两步交互 + G1–G5 机器预筛（格式/实体/空断言/去重全在机器端拦完），只把最高纯度的 ~25% 候选推给人审', proof: 'Meta TestGen-LLM 机器先筛 95% 候选，人只审高纯子集，接受率直达 73%' },
+        { label: '召回了错误规则', bad: '只扩大返回条数。', fix: '先查目标版本的规则是否存在，再检查模块、别名与关联页。', proof: '按规则编号核对，单列旧版本误用。' },
+        { label: '有出处但预期错了', bad: '只校验页面和规则编号是否存在。', fix: '把条件、动作和预期逐项对齐契约。冲突时保留双方证据。', proof: '抽检关键断言是否被引用条款支持。' },
+        { label: '采纳高但仍漏测', bad: '继续增加相似的正常流程。', fix: '用独立的风险清单复查例外、状态转换和跨模块路径。', proof: '按风险去重，查看人工补写和误拦样本。' },
+        { label: '评审耗时太长', bad: '把暂时无法构造的用例直接删掉。', fix: '先评审测试点，标明已有覆盖、专项去向与缺失条件。', proof: '合计评审、补写、纠错与知识维护用时。' },
       ];
-      let idx = 0;
       const box = h('div', { class: 'col' });
       function show(i) {
-        idx = i;
         const s = SYMS[i];
         box.textContent = '';
         box.append(
           beforeAfter({
-            beforeTag: '❌ 常见误治（越改越废）', afterTag: '✅ 对症工程动作',
-            before: { title: '治标不治本的做法', html: '<p>' + s.bad + '</p>' },
-            after: { title: '根治抓手', html: '<p>' + s.fix + '</p>' },
+            beforeTag: '误区', afterTag: '建议',
+            before: { title: '容易忽略的点', html: '<p>' + s.bad + '</p>' },
+            after: { title: '先查这一项', html: '<p>' + s.fix + '</p>' },
           }),
-          callout('good', '📊 业界实证依据', s.proof));
+          callout('good', '如何复核', s.proof));
       }
       const pick = seg({ options: SYMS.map((s, i) => ({ value: i, label: s.label })), value: 0, onChange: show });
       el.append(h('div', { style: { marginBottom: '12px' } }, pick), box);
@@ -1344,14 +1425,14 @@
 
     return tabs(scope, [
       { label: '📏 四层指标与分母辨析', render: metricsHierarchyTab },
-      { label: '🧱 突破 55% 采纳墙模拟器', render: adoptionWallTab },
+      { label: '重试场景覆盖实验', render: riskTab },
       { label: '🎛️ 症状诊断与调优台', render: diagTab },
     ]);
   }
 
   /* ============ 12 落到具体业务怎么做：实操清单、7 招拉采纳率与人力 ROI 账本 ============ */
   function businessRolloutLab(scope) {
-    /* Tab 1: 第 1 天到第 90 天业务落地实操 SOP */
+    /* Tab 1: 分阶段试点 */
     function sopTab(el) {
       const PHASES = [
         {
@@ -1367,35 +1448,35 @@
           pit: '还没摸清不采纳的真原因就埋头改 Prompt，或者直接把全业务线一刀切铺开，最容易两周后全员弃用。',
         },
         {
-          id: 1, short: '第 3–4 周 · 补齐三资产', badge: '采纳率 35%→65%', tone: 'violet',
+          id: 1, short: '第 3–4 周 · 补规则和样例', badge: '对照关键规则命中和错误预期', tone: 'violet',
           cost: '约 6–10 人日 / 业务域（一次性）', roles: '资深 QA 4–6 pd + 测开 2–4 pd + PM 0.5 pd',
           target: '补齐最缺上下文 + 上线两步交互',
           todos: [
-            '<b>沉淀《业务模块规则卡片》：</b>把老员工脑子里的隐含规则、状态机、跨模块联动和资损红线浓缩成 1 模块 1 份精简 Markdown/YAML，按模块路径精确挂载（不是把几百页过时文档扔进向量库）。',
+            '<b>按模块整理业务规则。</b>用 Markdown 记录触发条件、状态变化、跨模块依赖和例外。每条规则附上来源、版本、负责人和复核时间。',
             '<b>整理《历史线上漏测 CheckList》：</b>从近半年线上故障/逃逸 Bug 中提炼 20–50 条必查高危点，生成时强制交叉核对。',
             '<b>攒 10–20 条正反例 Few-Shot：</b>挑本团队公认写得最好的 10 条用例配 10 条典型烂用例（标清错在哪），直接校准 AI 粒度与风格。',
             '<b>交互改「测试点先行」+ PRD 最小准入：</b>AI 先吐轻量测试点让 QA 2 分钟增删定方向再展开；PRD 缺状态流转/边界/异常策略时，先生成澄清问题单反问 PM。',
           ],
-          pit: '这一阶段是最脏最累的「还知识债期」，头 1–2 个迭代通常还看不出净省人，必须先和团队对齐预期。',
+          pit: '只统计写用例的时间会高估节省。把整理规则和核实来源的时间一起记下来。',
         },
         {
-          id: 2, short: '第 2–3 月 · 嵌流与飞轮', badge: '开始打平并回本', tone: 'aqua',
+          id: 2, short: '第 2–3 月 · 接入工单', badge: '核算评审和维护后的净节省', tone: 'aqua',
           cost: '0.5–1 人日 / 周（持续运营）', roles: '业务 QA 轮值 0.5 pd/周 + 测开 0.2–0.5 pd/周',
-          target: '采纳率爬至 70%–85%，评审减负 40%+',
+          target: '盲评可用率、漏项和评审时间',
           todos: [
             '<b>把触发嵌进日常工单流：</b>需求评审通过自动生成草稿推到用例平台，省去 QA 到处复制粘贴文档和切窗口的摩擦成本。',
             '<b>评审顺手打 4 个一键原因码：</b>点修改/删除时单选（改预期 / 改步骤 / 改参数 / 删冗余与不可测），零额外填表负担地积累反馈数据。',
-            '<b>上机器前置过滤：</b>自动拦截格式错、空断言、不存在字段以及与存量回归库高度重复的用例，把送到 QA 眼前的候选条数砍掉 30%–50%。',
-            '<b>每周固定半天 Badcase 复盘：</b>只盯本周删改 Top 5，直接把修法写回规则卡片、维度矩阵和反例库，形成周级迭代闭环。',
+            '<b>上机器前置过滤：</b>拦截格式错误、空断言和不存在的字段。相似用例并排展示，由 QA 核实前置、动作和预期后决定是否合并。',
+            '<b>每周固定半天 Badcase 复盘。</b>抽查本周高频删改原因和遗漏的高风险场景。规则变更由负责人对照契约审核后合入。',
           ],
           pit: '如果靠「大家有空记得去补知识库」，两周就会没人维护；必须绑定轮值节奏和评审一键埋点。',
         },
         {
-          id: 3, short: '第 4 月+ · 稳态防腐化', badge: '持续净正 ROI', tone: 'good',
+          id: 3, short: '第 4 月起 · 持续维护', badge: '验证长期成本', tone: 'good',
           cost: '0.2–0.5 人日 / 周（低维护态）', roles: 'QA 审知识 Diff 0.2–0.3 pd/周 + 底座维护 0.2 pd/周',
-          target: '知识活水保鲜 + 指标稳在 75%–85%+',
+          target: '检查过期规则、风险覆盖和总工时',
           todos: [
-            '<b>防知识库腐化（长期成败关键）：</b>绝不靠人肉发版后手动重写文档——PR 合入或 PRD 变更时，由 AI 自动生成业务规则卡片更新 Diff，QA 只花 5 分钟确认合入。',
+            '<b>防知识库腐化（长期成败关键）：</b>绝不靠人肉发版后手动重写文档——PR 合入或 PRD 变更时，由 AI 自动生成业务规则卡片更新 Diff，由负责人按生效版本审核，再对引用规则的用例做回归。',
             '<b>沉淀 30–50 个历史需求黄金回归集：</b>每次调 Skill、改知识结构或换底层大模型，先跑离线回归集看采纳拟合度与漏项率，防止「修好 A 模块把 B 模块改崩」。',
             '<b>只对真实高 ROI 域继续加码：</b>低频边缘业务保持轻量模板即可；只有日均生成量极大且前 3 阶段已打磨到瓶颈时，再评估是否用累积偏好对做垂类 SFT/DPO 微调。',
           ],
@@ -1411,8 +1492,8 @@
         box.textContent = '';
         box.append(
           h('div', { class: 'grid c3' },
-            h('div', { class: 'cg-kpi tone-' + p.tone }, h('div', { class: 'cg-kpi-v' }, p.cost), h('div', { class: 'cg-kpi-l' }, '人力投入估算'), h('div', { class: 'cg-kpi-n' }, '行业典型业务域参考，按规模浮动')),
-            h('div', { class: 'cg-kpi tone-blue' }, h('div', { class: 'cg-kpi-v', style: { fontSize: '14px' } }, p.roles), h('div', { class: 'cg-kpi-l' }, '角色分工'), h('div', { class: 'cg-kpi-n' }, '谁来扛哪块活，不把锅全甩给测开')),
+            h('div', { class: 'cg-kpi tone-' + p.tone }, h('div', { class: 'cg-kpi-v' }, p.cost), h('div', { class: 'cg-kpi-l' }, '人力投入估算'), h('div', { class: 'cg-kpi-n' }, '排期示例，按实际记录调整')),
+            h('div', { class: 'cg-kpi tone-blue' }, h('div', { class: 'cg-kpi-v', style: { fontSize: '14px' } }, p.roles), h('div', { class: 'cg-kpi-l' }, '角色分工'), h('div', { class: 'cg-kpi-n' }, '业务 QA、测开和产品共同评审')),
             h('div', { class: 'cg-kpi tone-good' }, h('div', { class: 'cg-kpi-v', style: { fontSize: '14px' } }, p.target), h('div', { class: 'cg-kpi-l' }, '阶段验收目标'), h('div', { class: 'cg-kpi-n' }, p.badge))),
           h('div', { class: 'card' },
             h('h4', { style: { marginBottom: '8px' } }, '这一阶段具体要干的实事'),
@@ -1421,7 +1502,7 @@
       }
       const pick = seg({ options: PHASES.map((p) => ({ value: p.id, label: p.short })), value: 0, onChange: show });
       el.append(
-        h('p', { class: 'small', style: { color: 'var(--text-2)', marginBottom: '10px' }, html: '把理论落成真正在业务线跑起来的 90 天推进节奏。<b>先说实话：前 2–4 周是还知识债的净投入期，通常不省人甚至更慢，第 2–3 个月才开始真正回本。</b>点四个阶段看具体动作和人力分工：' }),
+        h('p', { class: 'small', style: { color: 'var(--text-2)', marginBottom: '10px' }, html: '先选一个业务域，按阶段试用并复核。各阶段的工时仅作排期示例，是否回本取决于需求量和实际维护投入。' }),
         h('div', { style: { marginBottom: '12px' } }, pick),
         box);
       show(0);
@@ -1429,141 +1510,49 @@
 
     /* Tab 2: 拉采纳率的 7 个实操办法 + 人力账本 */
     function methodsTab(el) {
-      el.append(
-        h('p', { class: 'small', style: { color: 'var(--text-2)', marginBottom: '10px' }, html: '采纳率卡在 30%–50% 时，按<b>性价比从高到低</b>有 7 个可落地的实操办法。不要一上来就干最重、最烧人力的那几招（估算人力按单个常规业务域参考）：' }),
-        h('div', { class: 'cg-scroll' }, table(['提升办法（按性价比排序）', '具体怎么干', '主治什么丢分项', '预期拉升', '一次性 / 持续人力', '性价比与建议'], [
-          ['<b>① 错题聚类 + 正反例 Few-Shot</b>', '抽 50–100 条删改用例归因，配 10 条本队黄金用例 + 10 条反面教材放进 Skill', '粒度太粗/太细、风格不贴团队、爱写废话断言', '+10~15 pp', '<b>1–2 pd</b> / 0.2 pd/周<br>（骨干 QA 为主）', '<b class="cg-good">★★★★★ 必做第 1 招</b><br>成本最低、当天见效'],
-          ['<b>② 测试点先行 + 需求分级</b>', '先出轻量测试点让 QA 2 分钟勾改再展开；砍掉一次性活动/超复杂架构直出', '方向跑偏、一口吐 200 条改到崩溃', '+10~20 pp', '<b>2–4 pd</b> / 几乎 0<br>（测开改交互）', '<b class="cg-good">★★★★★ 最高杠杆</b><br>改交互比改模型划算 10 倍'],
-          ['<b>③ PRD 最小准入 + 反问澄清</b>', '定状态机/阈值/异常 4 项必填；缺项先吐澄清问题单给 PM 补全再生成', '需求未定义、AI 瞎猜预期导致的返工', '+10~15 pp', '<b>1–2 pd</b> / 0.1 pd/需求<br>（QA + PM 对齐）', '<b class="cg-good">★★★★★ 源头止损</b><br>防垃圾进垃圾出'],
-          ['<b>④ 精简业务规则卡片 + 漏测库</b>', '1 模块 1 份活规则卡 + 历史故障 CheckList，按模块/接口精确加载（不堆大杂烩 RAG）', 'B 端隐含语义缺失、跨模块串联漏测', '+15~25 pp', '<b>5–12 pd</b> / 0.3–0.5 pd/周<br>（<b>最吃资深 QA 人力</b>）', '<b class="cg-warn">★★★★ 破 55% 墙核心</b><br>只给高频核心域建，低频域别建'],
-          ['<b>⑤ 机器前置去重与断言拦截</b>', '脚本硬拦空断言/缺必填/不存在接口，语义比对存量回归库自动去重', '重复用例多、已有通用能力反复生成、评审疲劳', '+8~15 pp<br>评审省 40%', '<b>5–10 pd</b> / 0.2 pd/周<br>（测开建设）', '<b class="cg-warn">★★★★ 规模化必备</b><br>用例量大了再上最划算'],
-          ['<b>⑥ 一键原因码 + 周度 Badcase 复盘</b>', '评审修改顺手点 4 类原因码，每周半天把 Top 5 坏例写回规则和反例库', '采纳率停滞不前、同类错反复犯', '持续 +3~5 pp/月', '<b>3–5 pd</b> / 0.5 pd/周<br>（测开埋点 + QA 轮值）', '<b class="cg-warn">★★★★ 长跑飞轮</b><br>靠机制而非个人自觉'],
-          ['<b>⑦ 垂类模型微调（SFT / DPO）</b>', '攒千级「AI 原稿→资深 QA 终稿」偏好对微调 LoRA + 建离线回归评测集', '前 6 招已做满仍卡 70–75% 风格瓶颈', '+5~12 pp', '<b>15–30+ pd</b> / 2–5 pd/月<br>（算法 + 测开 + 算力）', '<b class="cg-bad">★★ 中小团队慎入</b><br>上下文没齐前训模型纯烧人'],
-        ])),
-        callout('idea', '如何防止「知识维护人力反超省下来的人力」？', '三条实战铁律：<b>① 只建高频核心域</b>（月需求 <3 个的边缘系统别建重知识库）；<b>② 规则卡片写「人脑里的隐含约定和坑」不抄 PRD</b>（1 个模块控制在 1–2 页以内，越厚越烂尾）；<b>③ 维护动作嵌入代码/需求变更流</b>（由 AI 读 PR/PRD Diff 自动起草规则更新，QA 只审 Diff，把维护压到每周 0.2–0.3 人日）。'));
+      el.append(h('div', { class: 'cg-scroll' }, table(['可以尝试的改动', '具体做法', '观察结果'], [
+        ['删改归因', '抽取被删改的样本，区分需求缺项、规则错用与表达问题。', '同类错误复发次数'],
+        ['先审测试点', '先选风险和范围，再展开详细步骤。', '整批重写用时'],
+        ['补齐契约', '将没有依据的预期列成待确认问题。', '错误预期与待确认时长'],
+        ['沉淀业务规则', '写明范围、条件、例外和来源版本，保留历史。', '关键规则命中与维护工时'],
+        ['复用回归资产', '比较角色、状态、动作、断言，明确哪些还要补测。', '重复项和被误拦的独有风险'],
+        ['核对环境能力', '分流专项和受阻项，保留责任人和后续验证方法。', '可执行性与未解决风险'],
+        ['用新需求盲评', '固定模型与预算，分别开关知识源，按需求比较。', '真实节省时间与关键漏项'],
+      ])), callout('idea', '先选一项验证', '按删改原因和人工投入排序。每次只改一个环节，用新需求验证后再扩大维护范围。'));
     }
 
     /* Tab 3: 业务落地人力 ROI 模拟器 */
     function roiTab(el) {
-      const PRESETS = {
-        high: { label: '🚀 高频常规/接口业务（月 12 需求）', reqs: 12, pdPerReq: 1.2, baseAdopt: 42, desc: '规则较清晰、迭代高频、接口与常规功能为主，最容易跑出正 ROI。' },
-        b2b: { label: '🧩 复杂 B 端核心业务（月 8 需求）', reqs: 8, pdPerReq: 2.0, baseAdopt: 28, desc: '隐含规则多、跨模块联动强，必须靠业务规则卡片+周复盘才能破 55% 墙。' },
-        low: { label: '🌱 低频边缘/活动业务（月 2 需求）', reqs: 2, pdPerReq: 0.6, baseAdopt: 40, desc: '需求少且多为一次性逻辑，重投入建库或微调极易「为了省 2 天写了 10 天文档」。' },
-      };
-      const ACTS = [
-        { id: 'fewshot', on: true, name: '① 错题归因 + 正反例 Few-Shot', initPd: 2, maintMo: 0.8, dAdopt: 12, saveBoost: 0.08, tone: 'blue' },
-        { id: 'twostep', on: true, name: '② 测试点先行 + 需求分级', initPd: 3, maintMo: 0.2, dAdopt: 14, saveBoost: 0.12, tone: 'aqua' },
-        { id: 'prdgate', on: false, name: '③ PRD 最小准入 + 反问澄清', initPd: 1.5, maintMo: 0.4, dAdopt: 11, saveBoost: 0.08, tone: 'violet' },
-        { id: 'kbcard', on: false, name: '④ 精简业务规则卡 + 漏测库', initPd: 8, maintMo: 1.6, dAdopt: 18, saveBoost: 0.14, tone: 'orange' },
-        { id: 'prefilter', on: false, name: '⑤ 机器前置去重与空断言拦截', initPd: 7, maintMo: 0.8, dAdopt: 10, saveBoost: 0.10, tone: 'magenta' },
-        { id: 'flywheel', on: false, name: '⑥ 评审原因码 + 周度 Badcase 复盘', initPd: 4, maintMo: 2.0, dAdopt: 9, saveBoost: 0.08, tone: 'good' },
-        { id: 'sft', on: false, name: '⑦ 垂类模型微调（SFT / DPO）', initPd: 24, maintMo: 4.0, dAdopt: 8, saveBoost: 0.05, tone: 'bad' },
+      const report = h('div', { class: 'col', 'aria-live': 'polite' });
+      const defs = [
+        ['每月需求量', 1, 40, 1, 8, ' 个'], ['每个需求原耗时', 1, 32, 1, 8, ' 小时'],
+        ['使用 AI 后耗时', 0, 32, 1, 5, ' 小时'], ['每月维护知识库', 0, 48, 1, 8, ' 小时'],
+        ['首次建设投入', 0, 160, 4, 48, ' 小时'],
       ];
-
-      let presetKey = 'high';
-      const listBox = h('div', { class: 'col' });
-      const mBox = h('div', { class: 'grid c2' });
-      const barBox = h('div', { class: 'col' });
-      const verdict = h('div', { class: 'cg-verdict' });
-
+      const values = defs.map(d => d[4]);
+      const controls = defs.map(([label, min, max, step, value, unit], i) => slider({
+        label, min, max, step, value, fmt: v => v + unit, onInput: v => { values[i] = v; paint(); },
+      }));
       function paint() {
-        const p = PRESETS[presetKey];
-        let initPd = 0, maintMo = 0, adopt = p.baseAdopt, saveRatio = 0.08;
-        const hasKb = ACTS.find((x) => x.id === 'kbcard').on;
-        const hasSft = ACTS.find((x) => x.id === 'sft').on;
-
-        listBox.textContent = '';
-        ACTS.forEach((a) => {
-          if (a.on) {
-            initPd += a.initPd;
-            maintMo += a.maintMo;
-            // B端缺规则卡时其它办法边际收益略降；没知识库就微调收益折半
-            let da = a.dAdopt;
-            if (a.id === 'sft' && !hasKb) da = Math.round(da * 0.4);
-            if (presetKey === 'b2b' && a.id === 'kbcard') da += 6;
-            adopt += da;
-            saveRatio += a.saveBoost;
-          }
-          listBox.appendChild(h('button', {
-            type: 'button',
-            class: 'cg-lever tone-' + a.tone + (a.on ? ' on' : ''),
-            onclick: () => { a.on = !a.on; paint(); },
-          },
-          h('div', { class: 'cg-lever-t' }, (a.on ? '✅ ' : '○ ') + a.name),
-          h('div', { class: 'cg-lever-s mono' }, '冷启动 ' + a.initPd + ' pd · 维护 ' + a.maintMo + ' pd/月 · 采纳约 +' + a.dAdopt + 'pp')));
-        });
-
-        adopt = Math.min(90, adopt);
-        // 采纳率低于 50% 时改用例开销抵消大部分提效
-        const effMult = adopt < 45 ? 0.25 : adopt < 60 ? 0.6 : adopt < 75 ? 0.85 : 1.0;
-        const manualMo = p.reqs * p.pdPerReq;
-        const grossSaveMo = manualMo * Math.min(0.68, saveRatio) * effMult;
-        const netSaveMo = grossSaveMo - maintMo;
-        const net6Mo = netSaveMo * 6 - initPd;
-        const payback = netSaveMo > 0.05 ? (initPd / netSaveMo) : Infinity;
-
-        mBox.textContent = '';
-        [
-          ['预估可用采纳率', adopt + '%', '起点 ' + p.baseAdopt + '%（演示估算）', adopt >= 75 ? 'good' : adopt >= 55 ? 'warn' : 'bad'],
-          ['一次性 / 月维护投入', initPd.toFixed(1) + ' pd / ' + maintMo.toFixed(1) + ' pd', '冷启动人日 / 每月维护人日', initPd > 20 ? 'warn' : 'blue'],
-          ['每月真净省人力', (netSaveMo >= 0 ? '+' : '') + netSaveMo.toFixed(1) + ' pd/月', '毛省 ' + grossSaveMo.toFixed(1) + ' − 维护 ' + maintMo.toFixed(1) + '（原手工 ' + manualMo.toFixed(1) + ' pd/月）', netSaveMo > 1 ? 'good' : netSaveMo > 0 ? 'warn' : 'bad'],
-          ['回本周期 / 6 月净账', isFinite(payback) ? payback.toFixed(1) + ' 个月' : '回不了本', '6 个月累计净账：' + (net6Mo >= 0 ? '+' : '') + net6Mo.toFixed(1) + ' pd', net6Mo > 5 ? 'good' : net6Mo > 0 ? 'warn' : 'bad'],
-        ].forEach(([l, v, n, tone]) => {
-          mBox.appendChild(h('div', { class: 'metric tone-' + tone }, h('div', { class: 'mv', style: { fontSize: '20px' } }, v), h('div', { class: 'ml' }, l), h('div', { class: 'mn' }, n)));
-        });
-
-        barBox.textContent = '';
-        const maxBar = Math.max(manualMo, initPd, Math.abs(net6Mo), 10);
-        [
-          ['原每月手工写用例耗时', manualMo, ' pd/月', 'gray'],
-          ['每月毛省人力（扣除人审改写）', grossSaveMo, ' pd/月', 'aqua'],
-          ['每月维护开销（规则+复盘+算力）', maintMo, ' pd/月', maintMo > grossSaveMo ? 'bad' : 'orange'],
-        ].forEach(([lab, val, u, tone]) => {
-          barBox.appendChild(h('div', { class: 'cg-pbar tone-' + tone },
-            h('div', { class: 'cg-pbar-h' }, h('span', null, lab), h('b', { class: 'mono' }, val.toFixed(1) + u)),
-            h('div', { class: 'cg-pbar-t' }, h('i', { style: { width: Math.min(100, (val / maxBar) * 100).toFixed(1) + '%' } }))));
-        });
-
-        if (hasSft && !hasKb) {
-          verdict.className = 'cg-verdict bad';
-          verdict.innerHTML = '<b>🚨 经典反模式：业务规则卡片还没建，就投 24 人日去做模型微调！</b>上下文没到位前训模型收益极低，还把过时口径焊进权重。关掉 ⑦，先把 ①–④ 做扎实。';
-        } else if (net6Mo <= 0) {
-          verdict.className = 'cg-verdict bad';
-          verdict.innerHTML = '<b>⚠️ 6 个月净亏 ' + Math.abs(net6Mo).toFixed(1) + ' 人日！</b>典型「为了省 2 天写了 10 天文档」。' + (presetKey === 'low' ? '低频边缘业务需求量太小，<b>只开 ①②③ 轻量组合</b>就够，绝不要建重知识库或微调！' : '当前维护或一次性投入太重，去掉重投入项或先扩大覆盖的需求频次。');
-        } else if (payback <= 2.5) {
-          verdict.className = 'cg-verdict good';
-          verdict.innerHTML = '<b>✅ 高 ROI 健康方案：约 ' + payback.toFixed(1) + ' 个月回本，半年净赚 ' + net6Mo.toFixed(1) + ' 人日！</b>' + p.desc;
-        } else {
-          verdict.className = 'cg-verdict warn';
-          verdict.innerHTML = '<b>⚖️ 慢回本方案（约 ' + payback.toFixed(1) + ' 个月回本，半年净赚 ' + net6Mo.toFixed(1) + ' 人日）：</b>' + p.desc + ' 建议优先保留前 4 项高杠杆动作，压低每月持续维护工时。';
-        }
+        const [n, before, after, maintenance, setup] = values;
+        const gross = n * (before - after), net = gross - maintenance;
+        const months = net > 0 ? Math.ceil(setup / net * 10) / 10 : null;
+        report.replaceChildren(metrics([
+          { v: String(gross), u: '小时', l: '每月节省工时', n: n + ' × (' + before + ' − ' + after + ')' },
+          { v: String(net), u: '小时', l: '扣除维护后每月净节省', n: gross + ' − ' + maintenance, tone: net > 0 ? 'good' : 'warn' },
+          { v: months === null ? '无净节省' : String(months), u: months === null ? '' : '个月', l: '按工时估算回本周期', n: '建设投入 ÷ 每月净节省，向上取到 0.1 个月', tone: 'blue' },
+        ]), h('div', { class: 'cg-verdict' }, '按当前输入，6 个月累计净节省 ' + (net * 6 - setup) + ' 小时。实际决策还需核对关键风险覆盖、模型费用和基础设施成本。'));
       }
-
-      const sw = seg({
-        options: Object.keys(PRESETS).map((k) => ({ value: k, label: PRESETS[k].label })),
-        value: 'high',
-        onChange: (v) => {
-          presetKey = v;
-          // 切场景给一组合理默认开关方便对比
-          ACTS.forEach((a) => {
-            a.on = v === 'low' ? (a.id === 'fewshot' || a.id === 'twostep')
-              : v === 'b2b' ? (a.id === 'fewshot' || a.id === 'twostep' || a.id === 'prdgate' || a.id === 'kbcard')
-                : (a.id === 'fewshot' || a.id === 'twostep' || a.id === 'prdgate' || a.id === 'kbcard' || a.id === 'prefilter');
-          });
-          paint();
-        },
-      });
-
-      el.append(
-        h('p', { class: 'small', style: { color: 'var(--text-2)', marginBottom: '10px' }, html: '<b>算清真人力账（演示估算模型）：</b>切换不同业务形态，再勾选想投入的提效办法，看看冷启动一次性人日、每月维护成本、回本周期以及会不会「越优化越亏本」：' }),
-        h('div', { style: { marginBottom: '12px' } }, sw),
-        h('div', { class: 'grid c2 cg-top' }, listBox, h('div', { class: 'card col' }, mBox, barBox, verdict)));
+      el.append(h('div', { class: 'col' },
+        h('div', { class: 'row' }, chip('假设数据', 'orange'), '使用 AI 后的工时包含准备、评审、修订和补写。',
+          btn('恢复示例', { sm:true, onClick: () => { controls.forEach((c, i) => c.set(values[i] = defs[i][4])); paint(); } })),
+        h('div', { class: 'grid c2 cg-sl' }, controls), report));
       paint();
     }
 
     return tabs(scope, [
       { label: '📋 90 天业务落地实操清单', render: sopTab },
-      { label: '🧰 拉采纳率的 7 招与人力账', render: methodsTab },
+      { label: '🧰 7 种办法与验证指标', render: methodsTab },
       { label: '💰 业务落地人力 ROI 计算器', render: roiTab },
     ]);
   }
@@ -1573,8 +1562,8 @@
     id: 'casegen', group: 'ai', icon: '📝',
     title: '用例生成：从需求文档到一批能评审的测试用例',
     short: '用例生成',
-    tags: ['Skill + workflow', '评审台账 230 条', '契约先行'],
-    lead: '把需求文档、技术方案、接口契约和知识库交给 Agent，让它产出一批<b>结构化、能追溯、能评审</b>的测试用例。难的不是「写得出来」，而是写出来的东西测得了、不重复、不瞎编；全新接口没有任何样本时，也不让它猜。',
+    tags: ['知识召回', '230 条用例复核', '契约先行'],
+    lead: '从一条「已下线的任务能否试跑」的需求出发，看 Agent 怎样找业务规则、写断言、处理冲突。再回看一轮 <b>230 条用例</b>的评审，判断哪些改动保留了原来的测试目标。',
     resume: '主导测试助手能力落地，建设 5 个核心 Skill，覆盖数据构造，任务构造，用例生成，用例转自动化，线上问题自动回流自动化等。<br>个人开发基于 OpenAPI 规范文档自动生成用例的 Skill / Workflow，累计新增 92 条接口用例。',
     css: `
 .m-casegen .dg .is-dim { opacity: 0.45; }
@@ -1703,34 +1692,8 @@
 .m-casegen .cg-mini-note.on { border-left: 3px solid var(--c-violet); color: var(--text); }
 .m-casegen .cg-sl .slider { justify-content: space-between; }
 .m-casegen .cg-sl .slider input[type="range"] { flex: 1 1 100px; max-width: 170px; }
-.m-casegen .cg-pbar { display: flex; flex-direction: column; gap: 4px; }
-.m-casegen .cg-pbar-h { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; font-size: 13px; color: var(--text-2); }
-.m-casegen .cg-pbar-h b { color: var(--text); flex: none; }
-.m-casegen .cg-pbar-t { height: 10px; border-radius: 999px; background: var(--surface-2); overflow: hidden; border: 1px solid var(--border); }
-.m-casegen .cg-pbar-t i { display: block; height: 100%; border-radius: 999px; background: var(--tone, var(--c-blue)); transition: width 0.3s var(--ease); }
-.m-casegen .cg-lever { appearance: none; font-family: inherit; text-align: left; cursor: pointer; padding: 10px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border); border-left: 3px solid var(--border-strong); background: var(--surface); color: var(--text); transition: all 0.16s; }
-.m-casegen .cg-lever:hover { background: var(--surface-2); }
-.m-casegen .cg-lever.on { border-color: var(--tone, var(--c-violet)); border-left-color: var(--tone, var(--c-violet)); background: color-mix(in srgb, var(--tone, var(--c-violet)) 12%, var(--surface)); }
-.m-casegen .cg-lever-t { font-size: 13.5px; font-weight: 650; }
-.m-casegen .cg-lever-s { font-size: 12px; color: var(--text-2); margin-top: 3px; line-height: 1.45; }
-.m-casegen .cg-g6 { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
-.m-casegen .cg-gnode { padding: 8px 9px; border-radius: var(--radius-sm); border: 1px dashed var(--border-strong); background: var(--surface); font-size: 12px; color: var(--text-3); transition: all 0.2s; }
-.m-casegen .cg-gnode b { display: block; font-size: 12px; color: var(--text-2); margin-bottom: 2px; }
-.m-casegen .cg-gnode.on { border-style: solid; border-color: color-mix(in srgb, var(--good) 55%, var(--border)); background: color-mix(in srgb, var(--good) 10%, var(--surface)); color: var(--text-2); }
-.m-casegen .cg-gnode.on b { color: var(--text); }
-.m-casegen .cg-wf-pills { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.m-casegen .cg-wf-btn { appearance: none; font-family: inherit; text-align: left; cursor: pointer; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 9px 11px; border-radius: var(--radius-sm); border: 1px solid var(--border); border-left: 3px solid var(--tone, var(--c-blue)); background: var(--surface); color: var(--text); transition: all 0.16s; }
-.m-casegen .cg-wf-btn:hover { background: var(--surface-2); }
-.m-casegen .cg-wf-btn.on { border-color: var(--tone, var(--c-blue)); background: color-mix(in srgb, var(--tone, var(--c-blue)) 14%, var(--surface)); box-shadow: var(--shadow-sm); }
-.m-casegen .cg-wf-btn b { font-size: 12.5px; font-weight: 650; }
-.m-casegen .cg-wf-btn span { font-size: 13px; font-weight: 750; color: var(--tone, var(--text)); flex: none; }
-.m-casegen .cg-stack { display: flex; height: 28px; border-radius: 9px; overflow: hidden; border: 1px solid var(--border); background: var(--surface-2); }
-.m-casegen .cg-seg { display: flex; align-items: center; justify-content: center; gap: 2px; font-size: 11.5px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; background: var(--tone, var(--c-blue)); transition: width 0.35s var(--ease); }
-.m-casegen .cg-seg.tone-warn { color: var(--text); }
-:root[data-theme="dark"] .m-casegen .cg-seg.tone-warn { color: var(--bg); }
 .m-casegen .cg-hero-m .metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @media (max-width: 960px) { .m-casegen .cg-hero-m .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 600px) { .m-casegen .cg-seg-l { display: none; } }
 @media (max-width: 520px) { .m-casegen .cg-hero-m .metrics { grid-template-columns: minmax(0, 1fr); } }
 .m-casegen .cg-flip { appearance: none; font-family: inherit; text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 8px; transition: all 0.2s; }
 .m-casegen .cg-flip.bad { border-top: 3px solid var(--bad); background: color-mix(in srgb, var(--bad) 5%, var(--surface)); }
@@ -1745,48 +1708,129 @@
 .m-casegen .cg-good { color: var(--good); }
 .m-casegen .cg-warn { color: var(--c-orange); }
 .m-casegen .cg-bad { color: var(--bad); }
-@media (max-width: 820px) {
-  .m-casegen .cg-g6 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .m-casegen .cg-wf-pills { grid-template-columns: minmax(0, 1fr); }
-}
 @media (max-width: 720px) {
   .m-casegen .cg-svg-box:has(> svg.dg)::before { content: "← 左右滑动看全图 →"; display: block; position: sticky; left: 0; font-size: 11.5px; color: var(--text-3); margin-bottom: 4px; }
   .m-casegen .bar-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .m-casegen .bar-row .bl { text-align: left; }
   .m-casegen .bar-row .bn { flex-basis: 100%; }
 }
+.m-casegen .sec[id] { scroll-margin-top: calc(var(--top-h) + 20px); }
+.m-casegen .sec[id]:focus { outline: none; }
+.m-casegen .sec[id]:focus-visible .no { box-shadow: 0 0 0 2px var(--accent); }
+.m-casegen .cg-jumps { display:flex; align-items:center; flex-wrap:wrap; gap:6px 10px; margin:0 0 16px; }
+.m-casegen .cg-jumps button { color:var(--text-2); border:1px solid var(--border); background:var(--surface); font:inherit; font-size:13px; padding:6px 11px; border-radius:9px; cursor:pointer; }
+.m-casegen .cg-jumps button span { color:var(--c-violet); margin-left:3px; }
+.m-casegen .cg-jumps button:hover, .m-casegen .cg-jumps button:focus-visible { color:var(--text); border-color:var(--c-violet); }
+.m-casegen .cg-full-note { margin-top:12px; font-size:13px; color:var(--text-2); }
+.m-casegen .cg-exp { display:grid; grid-template-columns:minmax(205px, 30%) minmax(0,1fr); align-items:start; gap:20px; }
+.m-casegen .cg-choices { display:flex; flex-direction:column; gap:7px; }
+.m-casegen .cg-compare-choice { display:flex; text-align:left; align-items:center; gap:12px; font:inherit; font-size:14px; line-height:1.4; color:var(--text-2); padding:12px; border:1px solid var(--border); border-radius:10px; background:var(--surface); cursor:pointer; }
+.m-casegen .cg-compare-choice span { flex:none; font:600 12px var(--mono); }
+.m-casegen .cg-compare-choice[aria-pressed="true"] { color:var(--text); font-weight:650; border-color:var(--c-violet); background:color-mix(in srgb,var(--c-violet) 9%,var(--surface)); }
+.m-casegen .cg-compare-choice:hover { border-color:var(--c-violet); }
+.m-casegen .cg-groups { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.m-casegen .cg-group { --group-color:var(--c-blue); padding:14px; background:color-mix(in srgb,var(--group-color) 5%,var(--surface)); border:1px solid color-mix(in srgb,var(--group-color) 25%,var(--border)); border-radius:var(--radius-sm); }
+.m-casegen .cg-group + .cg-group { --group-color:var(--c-aqua); }
+.m-casegen .cg-group .small { color:var(--text-2); margin-top:9px; font-size:14px; }
+.m-casegen .cg-letter { display:grid; place-items:center; width:26px; height:26px; border-radius:7px; font:700 14px var(--mono); color:var(--text); background:color-mix(in srgb,var(--group-color) 20%,var(--surface)); }
+.m-casegen .cg-observe { display:flex; gap:10px; font-size:14px; }
+.m-casegen .cg-observe b { flex:none; }
+.m-casegen .cg-checks { display:flex; flex-wrap:wrap; gap:6px 18px; }
+.m-casegen .cg-checks label { display:flex; align-items:center; gap:7px; cursor:pointer; }
+.m-casegen .cg-checks input { width:16px; height:16px; margin:0; accent-color:var(--c-violet); }
+.m-casegen .cg-flip { color:var(--text); justify-content:space-between; font-size:14px; }
+.m-casegen .cg-flip:hover { border-color:var(--c-violet); }
+.m-casegen .cg-supplement { margin-top:12px; border:1px solid var(--border); border-radius:var(--radius-sm); background:var(--surface); padding:12px 16px; font-size:14px; }
+.m-casegen .cg-supplement summary { cursor:pointer; font-weight:650; }
+.m-casegen .cg-supplement[open] summary { margin-bottom:10px; }
+.m-casegen .cg-supplement .tbl { margin-top:8px; }
+.m-casegen .cg-supplement .small { color:var(--text-2); }
+.m-casegen .cg-hero-m .metric { min-width:0; }
+.m-casegen .cg-hero-m .mv { font-size:clamp(23px,2.25vw,30px); }
+@media (max-width:820px) {
+  .m-casegen .cg-exp { grid-template-columns:minmax(0,1fr); gap:14px; }
+  .m-casegen .cg-choices { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .m-casegen .cg-compare-choice { display:block; padding:10px; font-size:13px; }
+  .m-casegen .cg-compare-choice span { display:block; margin-bottom:5px; }
+}
+@media (max-width:600px) {
+  .m-casegen .cg-jumps { gap:6px; }
+  .m-casegen .cg-jumps button { padding:6px 9px; }
+  .m-casegen .cg-groups { grid-template-columns:1fr; gap:8px; }
+  .m-casegen .cg-group { padding:12px; }
+  .m-casegen .cg-hero-m .metrics { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  .m-casegen .cg-hero-m .metric { padding:11px; }
+  .m-casegen .cg-hero-m .ml { font-size:13px; }
+  .m-casegen .cg-hero-m .mn { line-height:1.5; }
+  .m-casegen .slider span { white-space:normal; }
+  .m-casegen .seg { max-width:100%; }
+  .m-casegen .cg-supplement { padding:11px; }
+}
+
+.cg-knowledge { font-size: 14px; overflow-wrap: anywhere; }
+      .cg-knowledge .ck-note { font-size: 13px; color: var(--text-2); }
+      .cg-knowledge .ck-panel { padding: 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+      .cg-knowledge .ck-pair, .cg-knowledge .ck-status { display: grid; gap: 9px; align-items: start; grid-template-columns: max-content minmax(0,1fr); }
+      .cg-knowledge .ck-pair > b { min-width: 2em; color: var(--text-2); }
+      .cg-knowledge .ck-status + .ck-status { padding-top: 9px; border-top: 1px solid var(--border); }
+      .cg-knowledge .ck-check { display: flex; align-items: flex-start; gap: 9px; cursor: pointer; }
+      .cg-knowledge .ck-check input { flex: none; margin: 4px 0 0; width: 16px; height: 16px; accent-color: var(--c-violet); }
+      .cg-knowledge .ck-source { border-radius: var(--radius-sm); padding: 9px 12px; border: 1px solid var(--border); }
+      .cg-knowledge .ck-picked { background: color-mix(in srgb, var(--c-violet) 6%, var(--surface)); border-color: color-mix(in srgb, var(--c-violet) 45%, var(--border)); }
+      .cg-knowledge .codeblock { white-space: pre-wrap; overflow-wrap: anywhere; }
+      .cg-knowledge .seg button, .cg-knowledge .tabs-h button { min-height: 34px; }
+      @media (max-width: 560px) {
+        .cg-knowledge .tabs-b, .cg-knowledge .ck-panel { padding: 12px; }
+        .cg-knowledge .tabs-h button, .cg-knowledge .seg button { font-size: 12.5px; padding: 6px 8px; min-height: 38px; }
+        .cg-knowledge .tabs-h button { flex: 1 1 auto; }
+        .cg-knowledge .ck-status { gap: 6px; }
+        .cg-knowledge .chip { padding-inline: 7px; }
+      }
 `,
     render(body, scope) {
       body.append(
-        section('先用一句人话讲清楚',
-          callout('analogy', '打个比方：一个读书飞快的出题助教', '期末要出卷子。你给新来的助教三样东西：<b>教材</b>、<b>教学大纲</b>、<b>答题卡格式</b>，再给他一间随时能去翻的<b>资料室</b>。他一晚上就能交上来一大摞题。但教研组长还得过一遍：有的直接用，有的改改再用，有的划掉，再亲手补几道他想不到的综合题。组长签完字，卷子就定稿了，谁也不能再偷偷改。<br>这里：助教 = 用例生成 Agent，教材 = 需求文档，大纲 = 技术方案，答题卡格式 = 接口契约，资料室 = 知识库，组长过一遍 = 人工评审，定稿 = 冻结。'),
+        caseJumpNav(),
+        section('评审过后，230 条用例去了哪里？', { hint: '试点 v2.1 · 按用例编号对齐两版方案' },
           h('div', { class: 'cg-hero-m' }, metrics([
-            { v: '77.8%', l: '试点可用采纳率（179 / 230）', n: '试点需求 v2.1 台账：直接保留 118（51.3%）+ 修订 61（26.5%），删 51', tone: 'violet' },
-            { v: '92.3%', l: '测试计划覆盖贡献（179 / 194）', n: '资深测试仅另补 15 条跨模块串联与隐含语义，遗漏率仅 7.7%', tone: 'blue' },
-            { v: '66.3%→86%', l: '团队链路演进采纳率跃迁', n: '数据平台 QA 团队生产实测；需求渗透率同步 30% → 85.13%', tone: 'good' },
-            { v: '92', u: '条', l: 'OpenAPI 文档生成的接口用例', n: '另一条线：个人开发读 OpenAPI 自动生成 Skill，累计新增', tone: 'aqua' },
-          ]))),
+            { v: '118', u: '条', l: '保留原测试内容', n: '97 条全部字段不变，21 条只改测试层。', tone: 'good' },
+            { v: '61', u: '条', l: '修订后沿用', n: '其中 42 条改了预期，需要复核测试意图。', tone: 'orange' },
+            { v: '51', u: '条', l: '移出功能用例表', n: '包含转专项、已有覆盖和暂时无法构造的场景。', tone: 'violet' },
+            { v: '15', u: '条', l: '评审时新增', n: '补充重试、超时、参数和跨模块引用等场景。', tone: 'blue' },
+          ])),
+          callout('info', '77.8% 是这轮的用例编号沿用率',
+            '旧版 230 条中有 <b>118 + 61 = 179 条</b>沿用编号，新增 15 条后共有 194 条。旧版已经历多轮修改，本轮又按能否转成 UI 或 API 自动化重审。仅凭这两版，算不出 AI 初稿的直接采纳率。')),
 
-        section('喂进去什么，吐出来什么', { hint: '三份文档 + 三类知识 → 测试点 → 结构化用例' },
+        section('从需求到可验证的测试点', { hint: '三份文档 + 三类知识 → 测试点 → 结构化用例' },
           h('div', { class: 'grid c2 cg-io' },
-            h('div', { class: 'card' }, h('h4', null, '喂进去的'),
+            h('div', { class: 'card' }, h('h4', null, '生成之前，准备哪些资料？'),
               h('div', { class: 'cg-scroll' }, table(['是什么', '回答什么问题'], [
                 ['<b>需求文档</b>', '要做什么。每个能独立验证的功能点一个 <code>feature_id</code>'],
                 ['<b>技术方案</b>', '怎么实现。每处代码改动挂一个 <code>code_id</code>'],
                 ['<b>接口契约</b>', '接口长什么样：路径、方法、入参、响应结构'],
-                ['业务知识', '业务规则和口径。放在 Git 里的 LLM-Wiki，Agent 用 grep / read 一点点翻'],
+                ['业务知识', '规则、条件和例外。查 Git 中的 Wiki 索引，再读适用版本的原文'],
                 ['代码事实', '这次改动牵连哪些代码。查 CodeGraph 里的调用关系'],
                 ['真实参数', '环境里真实存在的 ID 和数据。查库、调接口现拿，不让模型猜'],
               ])),
-              h('p', { class: 'small muted', style: { marginTop: '8px' } }, '上面三行是评审后冻结的文档；下面三行是知识库，怎么建的见「知识库」那几页。')),
-            h('div', { class: 'card' }, h('h4', null, '吐出来的'),
+              h('p', { class: 'small muted', style: { marginTop: '8px' } }, '前三项给出本次需求的范围和契约，后三项分别提供业务背景、代码影响和测试数据。')),
+            h('div', { class: 'card' }, h('h4', null, '生成之后，怎么检查？'),
               h('p', { class: 'small', style: { color: 'var(--text-2)' }, html: '先是<b>测试点</b>（一句话：要验证什么），再展开成<b>结构化用例</b>。结构化的意思是每条用例都是固定字段，机器能校验、能检索、能追溯。用例分三类：功能用例、回归用例、性能 / 故障 / 稳定性类。' }),
               code({ html: '<span class="c"># 一条结构化用例（示意，取值是编的）</span>\n<span class="k">case_id</span>:    TC-PILOT-0031     <span class="c"># 全局唯一</span>\n<span class="k">feature_id</span>: feature002         <span class="c"># 挂在需求的哪个功能点下</span>\n<span class="k">code_id</span>:    code-014           <span class="c"># 对应技术方案里哪处改动</span>\n<span class="k">类型</span>:       功能用例\n<span class="k">前置</span>:       一个可用的项目，一个能访问的目标地址\n<span class="k">步骤</span>:       1. 新建节点  2. 填 URL，认证选 BASIC  3. 保存并执行\n<span class="k">验证点</span>:     ① 保存后回读，认证方式和所填一致\n            ② 任务终态为成功，查得到这次请求的日志' }))),
-          h('p', { style: { margin: '16px 0 10px' }, html: '为什么非要 <code>feature_id → code_id → case_id</code> 这串编号？因为有了它，「漏没漏」就从靠人记变成了能查。点点看：' }),
+          h('p', { style: { margin: '16px 0 10px' }, html: '为什么非要 <code>feature_id → code_id → case_id</code> 这串编号？编号可以找出没有用例的功能点。每个场景是否测全，还要核对风险和断言。' }),
           traceDemo()),
 
-        section('核心动画：一批用例是怎么生成出来的', { hint: '点「下一步」，或者点上面的步骤直接跳' },
-          h('p', { html: '整条流程是一个固定的 workflow（工作流：步骤和顺序写死，模型只在每一步里面干活）。一共七步，人只在第 6 步重度介入。' }),
+        section('业务知识怎么存、怎么找、怎么更新？', { id: 'cg-knowledge', hint: '同一条试跑规则的三个环节' },
+          h('p', null, '以「已下线的任务能否在演练环境里试跑」为例。先看默认规则和例外，再切到「新需求怎么召回」，试试漏读一页会少验证什么。'),
+          caseKnowledgeLab(scope),
+          h('p', { class: 'cg-full-note' }, 'Git 保存规则和版本。生成时，Agent 先查需求页、术语表和目录，再用 grep 精确搜索，通常整篇读约 3 页。遇到跨模块条件就沿链接补读。别名没登记、依赖没挂上，都可能漏掉关键例外。'),
+          h('p', { class: 'cg-full-note' }, '站内延伸　', h('a', { href: '#/llmwiki' }, 'LLM-Wiki 的目录与检索流程'), '　·　',
+            h('a', { href: '#/knowledge' }, '三种知识来源'), '　·　', h('a', { href: '#/codegraph' }, '代码影响面')),
+          h('details', { class: 'cg-supplement' },
+            h('summary', null, '知识库会过期吗？看一次维护检查的结果'),
+            h('p', null, '产品知识库在 2026-11-02 的静态检查中有 0 个断链、49 项维护逾期、11 个无其他 Markdown 入链的页面和 5 个重复维护项编号。11 页里有 9 页在生成目录。'),
+            h('p', { class: 'small' }, '变更后 7 天复核、常规 30 天复核是人工期限。已知冲突需要立即标记。这些数字描述产品资料维护情况，不能用来计算需求 Wiki 的规则召回率。'))),
+
+        section('七步生成流程', { hint: '点「下一步」，或者点上面的步骤直接跳' },
+          h('p', null, '流程固定每一步的输入和输出。Agent 先列测试点，再写用例。遇到需求冲突先澄清，评审通过后冻结对应的版本。'),
           mainAnimation(scope)),
 
         section('动手试试：一个测试点，怎么变成一组用例', { hint: '四个标签，每个都能点' },
@@ -1798,31 +1842,35 @@
             { label: '④ 维度矩阵（项目里的做法）', render: mMatrix },
           ])),
 
-        section('动手试试：评审台账，AI 写的用例和资深测试差在哪', { hint: '230 个方块 = 230 条用例，点方块或数字' },
-          h('p', { html: '「AI 写用例靠不靠谱」不用争，看评审记录就行。下面每个方块是 AI 交上来的一条用例，颜色是资深测试评审后的结论。' }),
+        section('复盘 230 条用例的评审记录', { id: 'cg-ledger', hint: '点方块看分类，也可以重放评审' },
+          h('p', null, '这轮评审的范围是能转成 UI 或 API 自动化的功能用例。移出功能表的场景仍需明确由谁验证、在哪里验证。'),
           ledger(scope),
-          h('h4', { style: { margin: '20px 0 10px' } }, '三类差距，三种补法'),
+          h('h4', { style: { margin: '20px 0 10px' } }, '下一轮先改哪几件事？'),
           cards([
-            { icon: '✂️', title: '多写了（删 51 条）', html: '构造不出来的、该归专项的、重复的、需求没定义的。<br><b>补法：</b>质量门禁加硬失败规则，重复、没有业务预期、不可构造的直接拦掉，不进人工评审。', tone: 'bad' },
-            { icon: '🧩', title: '漏写了（补 15 条）', html: '跨模块串联、隐含业务语义。<br><b>补法：</b>把资深经验和历史漏测反解成维度矩阵，按「功能点 × 维度」展开，再让 Review Agent 交叉查漏。', tone: 'blue' },
-            { icon: '✏️', title: '写偏了（改 61 条）', html: '方向对但细节不对。<br><b>补法：</b>评审时给改动打四类标（改预期 / 改步骤 / 改参数 / 删冗余），高频的沉淀成一正一反的示例规则。', tone: 'warn' },
+            { title: '22 条 · 先查已有覆盖', html: '12 条重复或合并，10 条通用回归已有。按角色、状态、动作和断言检索，标出复用项与剩余缺口。', tone: 'blue' },
+            { title: '25 条 · 核对执行条件', html: '14 条无法用现有 UI 或 API 构造，11 条转性能等专项。保留受阻原因和验证去向，再算覆盖。', tone: 'violet' },
+            { title: '4 条 · 先澄清预期', html: '需求未定义时，把缺失的规则写成问题。产品确认前，保留风险，暂停生成确定性断言。', tone: 'orange' },
           ])),
 
-        section('从 39% 到 86%：我们具体做了什么把准确率和采纳率拉上去', { hint: '试点 5 步拆解与实账测算 · 团队 66.3% → 86% 改造动画' },
-          h('p', { html: '面试官最爱追问：「<b>你们到底做了哪些具体动作，把采纳率/准确率从多少提到多少？</b>」下面左边把我们试点 230 条台账的每步工程收益和门禁测算拆给你看，右边看生产大盘如何突破 60% 瓶颈拉到 <b>86% 采纳 / 85.13% 渗透</b>：' }),
-          liftWaterfallStage(scope)),
+        section('改了用例，还在测同一个风险吗？', { id: 'cg-revision', hint: '版本对比 · 过滤推演 · 团队数据' },
+          liftWaterfallStage(scope),
+          h('p', { class: 'cg-full-note' }, '新版共 194 条，其中 179 条沿用旧编号（92.3%），15 条新增（7.7%）。两个比例都只描述用例构成。衡量漏测需要独立列出关键风险，再逐项核对。')),
+
+        section('知识库到底帮了多少忙？', { id: 'cg-experiment', hint: '待验证方案 · 五组同题对照' },
+          h('p', null, '建议先按新功能、规则变更和跨模块回归选取 30～50 个需求。下面每次只比较两组，区分缺少知识、检索失误和生成错误。'),
+          wikiComparison()),
 
         section('动手试试：全新接口没有任何样本，入参怎么造', { hint: '切换字段状态和做法，看 AI 写出什么' },
           h('p', { html: '老接口好办：线上有真实请求可以参考。<b>全新接口</b>一条线上流量都没有，字段含义也可能还没定。这时候让 AI 写请求，它会怎么做？先用 A 做法看一眼，再切到 B。' }),
           fieldLab(scope),
-          callout('idea', '核心就一句：把入参的来源，从「线上流量」换成「契约」', '没有样本，就不靠样本。接口的 schema（字段表）一定拿得到，AI 只在契约给定的取值范围里组合。而且并不是整条用例都要等：存量系统做新需求，一条链路里的接口大多是老接口，技术方案评审完就能写；占位符只留给那一两个新接口。'),
+          callout('idea', '核心就一句：把入参的来源，从「线上流量」换成「契约」', '先核对接口定义。若参数或约束缺失，标为待确认。已有合法样例只能帮助构造请求，验收预期仍需有批准的依据。而且并不是整条用例都要等：存量系统做新需求，一条链路里的接口大多是老接口，技术方案评审完就能写；占位符只留给那一两个新接口。'),
           h('h4', { style: { margin: '18px 0 10px' } }, '契约到手之后，入参是这样造出来的'),
           h('div', { class: 'cg-scroll' }, table(['动作', '项目里怎么做', '业界对应的成熟做法'], [
             ['<b>提测前过契约门禁</b>', '技术方案评审时，新接口的 OpenAPI 要写清字段语义、枚举、约束，每个接口至少一组合法 example。做成 lint（自动检查规则）接进流水线，缺了直接红', 'Spectral 这类 OpenAPI lint 接进 CI'],
             ['<b>按字段类型机器生成</b>', '引用型（项目 ID、数据源 ID）用造数 CLI 真实创建；约束型按 schema 自动出边界值、非法类型、缺必填；自由语义型（表达式、JSON 配置）拿 example 当种子做变体', 'Schemathesis：先用 example，再按约束覆盖边界'],
             ['<b>接口依赖自动推</b>', '从 schema 推出谁产出、谁消费：创建返回的 ID 交给后面的提交和查询，串成有先后的调用序列', '微软 RESTler 的依赖推断'],
             ['<b>有页面的先跑 UI</b>', 'AI 在页面上跑一遍主流程，把前端发出的真实请求录下来，当第一批样本反补给 API 用例', 'Playwright 自带的 HAR 录制'],
-            ['<b>跑通一次就回灌</b>', '第一个成功的请求和响应存进知识库，400 的报错回填到字段约束。第二轮起就不再是零样本', '——'],
+            ['<b>保留样例并核验</b>', '把脱敏后的请求和响应记为观察记录。400 触发契约核对，确认后才更新规则。', '——'],
             ['<b>纯后端、没页面</b>', '找调用方：让调用方把「准备怎么调、期望什么返回」写成契约，服务端拿它回放验证', 'Pact 的消费者驱动契约'],
           ])),
           h('p', { class: 'small muted', style: { marginTop: '8px' }, html: '怎么知道 AI 造对了？看服务端怎么回：合法入参要成功，并且按 <code>request_id</code> 查得到落库；非法入参要拿到契约里写明的错误码，不能是 5xx。' })),
@@ -1832,9 +1880,9 @@
             h('div', { class: 'card' }, h('h4', null, '预期值只认两个来源'),
               h('p', { class: 'small', style: { color: 'var(--text-2)' }, html: '断言的预期只来自<b>需求验收点</b>和<b>接口契约</b>。不让 AI 先跑一遍、把实际返回抄成预期，那等于把 bug 抄成标准答案。读代码也只用来决定「怎么调、往哪看」，否则就是代码自己验证自己。' })),
             h('div', { class: 'card' }, h('h4', null, '编号只管追溯，不管测全'),
-              h('p', { class: 'small', style: { color: 'var(--text-2)' }, html: '<code>feature_id</code> 保证每个功能点至少有用例，但证明不了测全了。测全交给维度矩阵 + Review Agent，再用增量代码覆盖率兜底。各管一件事，不互相冒充。粒度的原则：一个编号至少对应一条能独立黑盒验证的业务行为。' })),
+              h('p', { class: 'small', style: { color: 'var(--text-2)' }, html: '<code>feature_id</code> 保证每个功能点至少有用例，但证明不了测全了。用风险清单、维度矩阵和增量覆盖率交叉查漏。粒度的原则：一个编号至少对应一条能独立黑盒验证的业务行为。' })),
             h('div', { class: 'card' }, h('h4', null, '评审后必须冻结'),
-              h('p', { class: 'small', style: { color: 'var(--text-2)' }, html: '链路上每一环都有折损，连着乘下去剩不了多少。评审冻结相当于<b>把基线重置回 100%</b>：下游拿到的是人确认过的输入，上游的折损不往下传。所以人工只放在这一处，其它环节人只看例外。' })))),
+              h('p', { class: 'small', style: { color: 'var(--text-2)' }, html: '冻结时保存需求、契约、知识页版本和用例差异。冻结只保证后续拿到同一版内容。发现冲突时回到评审，不能把已有问题当成正确答案。' })))),
 
         section('踩过的坑',
           beforeAfter({
@@ -1857,16 +1905,18 @@
             h('div', { html: '<span><b>串成序列</b>：创建 → 查询 → 修改 → 删除，前一步的返回值喂给后一步。</span>' }))),
           h('p', { class: 'small muted', style: { marginTop: '8px' } }, '这四步是按契约生成接口用例的通用套路；规范文档越规整，生成出来的用例越不用改。')),
 
-        section('业界全景：国内外大厂与 GitHub 开源怎么把采纳率/准确率拉上去', { hint: '切「大厂实战 / GitHub 开源」两个阵营，看 10 组真实跃迁动画与涨幅榜' },
-          h('p', { html: '走出单个项目，把国内外头部大厂与 GitHub 开源框架的<b>真实前后实测涨幅与消融实验</b>摆在一起，三条硬共识一目了然：<b>① 纯 PRD 贡献上限仅 ~60%，采纳率首先是上下文供给问题；② 决定上限的是「理解前置 + 机器裁决闸门」而不是盲目换模型；③ 执行/覆盖率闭环与缺陷回流决定了能否稳定突破 80%+。</b>' }),
-          industryCaseGenAtlas(scope)),
+        section('其他团队怎么做，用什么指标判断？', { hint: '案例笔记 · 可展开查看动画' },
+          h('p', null, '例如 AutoUAT 有 166 次使用，65 次提交了反馈，其中 62 次认为有帮助。这里约 95% 的分母是提交反馈的次数，无法据此推算有多少条用例进入测试计划。'),
+          h('a', { href: 'https://arxiv.org/html/2504.07244v1#S4', target: '_blank', rel: 'noopener noreferrer' }, '阅读原研究的评估与局限'),
+          h('details', { class: 'cg-supplement' }, h('summary', null, '展开原有行业案例与开源方法动画'),
+            h('p', { class: 'small' }, '以下是既有案例笔记，部分匿名数据未取得原始样本复验。可参考方法，不能跨项目排名或推断本项目的采纳率上限。'),
+            industryCaseGenAtlas(scope))),
 
-        section('指标体系与持续优化：怎么定指标、怎么突破「55% 采纳率撞墙」', { hint: '四层指标与分母实验 · 55% 撞墙模拟器 · 症状诊断台' },
-          h('p', { html: '衡量 AI 用例生成绝不能只报一个模糊的「采纳率」。下面三个互动实验室把行业里最容易踩的<b>分母混用、55% 撞墙、空断言刷分</b>全部拆开，动手调一调就能看清每个提升动作到底撬动哪一层指标：' }),
+        section('怎么算采纳率，怎么排查漏项？', { hint: '调整同一批样例的评审结果' },
           caseGenMetricsLab(scope)),
 
-        section('落到具体业务怎么做：90 天实操清单、拉采纳率的 7 招与人力 ROI 账', { hint: '90 天落地节奏 · 7 招人力性价比表 · 业务 ROI 计算器' },
-          h('p', { html: '抛开概念，真把 AI 用例生成落到一个具体业务线里，最现实的三个问题是：<b>第 1 天先干啥？采纳率卡在 40% 到底有哪些接地气的拉升办法？这些办法要吃掉多少 QA / 测开人力、多久才能回本？</b>下面直接算清真账：' }),
+        section('怎么安排试点、估算人力？', { hint: '90 天参考计划 · 7 种办法 · 成本模拟' },
+          h('p', null, '这里的工时、增幅与回本周期都是演示假设。实际决策需要按业务域记录每次评审、补写和维护用时。'),
           businessRolloutLab(scope)),
 
         section('考考你',
@@ -1875,33 +1925,28 @@
             { t: '字段打 CONTRACT_PLACEHOLDER，用例停在设计门禁，不生成脚本', ok: true, why: '占位符只占接口契约，验证点和预期断言照常写死。等代码合入后回填真实值，占位符清零才开跑。' },
             { t: '这条用例先不写，等接口上线了再补', why: '没必要等。要验证什么、预期是什么，需求里已经有了，现在就能写。缺的只是一个契约值。' },
           ] }),
-          quiz({ q: '评审删掉的 51 条用例，主要说明 AI 的什么问题？', opts: [
-            { t: '格式老写错，字段不全', why: '格式和必填是校验器脚本管的，到不了人工评审这一步。' },
-            { t: '不知道什么测得了、什么该在这里测、什么别处已经测过', ok: true, why: '51 = 构造不出来 14 + 归专项 11 + 重复 12 + 需求未定义 4 + 已有通用能力 10。全是「判断」上的问题，不是「书写」上的。' },
-            { t: '写得太少，覆盖不够', why: '写得少对应的是人工补的那 15 条。删掉的 51 条恰恰是写多了。' },
+          quiz({ q: '评审时移出的 51 条用例，应该怎样处理？', opts: [
+            { t: '都当成生成错误，直接删除', why: '其中 11 条转专项，另有 14 条受限于测试条件。移出功能用例表仍要跟踪风险。' },
+            { t: '检查已有覆盖，分流专项，登记受阻和待确认项', ok: true, why: '22 条与重复、合并或已有覆盖有关，25 条涉及测试条件和范围，另有 4 条需确认预期。' },
+            { t: '保留全部用例，越多覆盖越好', why: '重复执行同一断言不会补上不同的业务风险。' },
           ] }),
           quiz({ q: '一条用例断言里的「预期值」，应该从哪来？', opts: [
             { t: '让 AI 先调一次接口，把实际返回记下来当预期', why: '如果接口现在就有 bug，这等于把 bug 抄成了标准答案，以后永远测不出来。' },
             { t: '读实现代码，看它会返回什么', why: '那是代码自己验证自己。代码只用来决定怎么调、往哪里看。' },
             { t: '需求验收点和接口契约', ok: true, why: '预期只认这两个来源。没有具体预期值时，可以验关系：创建后一定查得到，删除后一定查不到。' },
           ] }),
-          quiz({ q: 'Meta TestGen-LLM 单次生成的原始良品率只有 4%–5%，为什么最终工程师的接受率却高达 73%？', opts: [
-            { t: '因为 Meta 用了参数量最大的神秘私有模型', why: '单次原始良品率只有 4%–5%，恰恰说明模型本身远不完美。' },
-            { t: '因为前端有一条三级自动化闸门（构建 → 连续 5 次稳定通过 → 带来覆盖增量），把 95% 垃圾拦在了人眼之前', ok: true, why: '决定成败的不是生成端，而是裁决端。把机器能判的关口前置，人只审高纯度候选，接受率和评审质量才会同时飙升。' },
-            { t: '因为强制要求工程师把 AI 生成的用例全部点接受', why: '强制全采纳只会制造橡皮图章和大量垃圾测试资产，Meta 接受率来自真实的生产合入决策。' },
+          quiz({ q: '过滤 26 条之后，送审编号沿用率从 77.8% 升到 87.7%。能说明什么？', opts: [
+            { t: '生成质量提高了近 10 个百分点', why: '候选集变小，沿用的用例数可能没有增加。' },
+            { t: '这是零误拦时的推演，还要抽查被拦用例和总耗时', ok: true, why: '当 179 条全部保留，分母从 230 降到 204，比例自然上升。还需要比较实际节省的评审时间与漏掉的风险。' },
+            { t: '已经证明关键风险全部覆盖', why: '风险覆盖需要独立的风险清单和断言证据。' },
           ] }),
-          quiz({ q: '某团队汇报 AI 用例采纳率达到 98%，但上线后漏测率一点没降，最可能发生了什么？', opts: [
-            { t: 'AI 生成的用例已经完美无缺，只是线上故障太刁钻', why: '98%–100% 的超高采纳率反而是最典型的异常信号，绝不能直接当成完美。' },
-            { t: '存在口径注水或评审失灵：比如把大幅重写算进采纳、存在性空断言过多、或人审变成橡皮图章', ok: true, why: '必须配套分母纪律（直接采纳/轻改/重写严格分开）和反刷分监控（空断言占比、评审耗时异常、北极星看真实缺陷检出率）。' },
-            { t: '说明用例还写得不够多，应该把生成条数翻倍', why: 'Google 大规模 CI 数据表明历史用例仅 1.23% 真正抓到过 Bug；低质量扩量只会把评审疲劳和维护噪声翻倍。' },
-          ] }),
-          quiz({ q: '接手一条新业务线推 AI 用例生成，目前采纳率只有 38%，团队人力紧张，第一步性价比最高的动作是？', opts: [
-            { t: '立刻投 20 人日收集数据微调一个业务专属大模型', why: '上下文和交互还没理顺就微调模型，人力最重、边际收益最低，还容易把过时逻辑焊进模型。' },
-            { t: '先把全公司几百篇历史文档一股脑导入向量库做 RAG', why: '过时文档和跨域规则混在一起检索只会制造「跨业务串味」，既耗人力清洗又拉低准确率。' },
-            { t: '抽 50–100 条被删改用例做错题聚类，配 10 组正反例 Few-Shot + 改成「测试点先行」两步交互 + PRD 缺项反问', ok: true, why: '这三招合计只要 4–7 人日，几乎零持续维护成本，就能先干掉 70% 的格式、粒度和需求缺项丢分，把采纳率快速拉到 60%+，再决定是否为高频核心域沉淀规则卡片。' },
+          quiz({ q: '同一批需求中，由 QA 指定 Wiki 规则的结果好于 Agent 自动检索。下一步先查什么？', opts: [
+            { t: '查看漏掉的规则、版本、别名和例外依赖', ok: true, why: '两组都用相同的 Wiki。如果正确规则存在，先查自动检索在哪一步漏掉它，再检查是否正确使用。' },
+            { t: '把需求完成后的正式用例加入输入', why: '这会把答案带入评测。复盘时只能使用当时可见的资料。' },
+            { t: '用团队历史采纳率替代本次对照', why: '不同需求、流程和时间段的统计无法隔离 Wiki 的贡献。' },
           ] })),
 
-        section('面试时怎么讲清楚：从多少提到多少 + 避坑翻牌', { hint: '三步标准答法 · 行业四大杠杆 · 四张必避话术红牌' },
+        section('面试追问怎么答？', { id: 'cg-interview', hint: '先讲分母，再举例子，最后说验证方法' },
           caseGenInterviewCoach(scope)));
     },
   });
