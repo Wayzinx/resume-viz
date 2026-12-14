@@ -1272,9 +1272,261 @@
     }).el;
   }
 
+  /* 覆盖评估。两组对照、重试清单和发布评审各有独立的示例分母。 */
+  function coverageLab(scope) {
+    const note = (...kids) => h('div', { class: 'cv-note' }, kids);
+    const line = (...kids) => h('div', { class: 'row' }, kids);
+    const heading = (label, title) => line(chip(label, 'violet'), h('b', null, title));
+    const sources = [
+      ['需求文档', '拆开验收条件', '首次成功、关闭重试、重试耗尽'],
+      ['技术方案与代码差异', '查新分支和上下游', '超时与次数上限谁先终止任务'],
+      ['业务知识库', '找适用规则和例外', '任务仍在重试时，下游能否启动'],
+      ['历史缺陷', '还原曾经出错的条件', '对端已写入，但调用方收到失败响应'],
+      ['测试设计方法', '补边界、状态转换和组合', '次数为零、超过上限、等待中取消'],
+      ['线上行为', '抽取脱敏的高频操作路径', '旧任务沿用默认配置再次执行'],
+    ];
+    const scenarios = [
+      // 名称、风险级别、主要线索、已有用例、触发条件、必要检查、初稿缺口
+      ['首次成功', 'P1', 0, 'TC01', '开启重试，首次请求返回 200。', '任务成功，请求总数为 1。', ''],
+      ['失败后恢复', 'P0', 0, 'TC02', '最多重试 2 次，首次返回 503，第二次返回 200。', '任务成功，总请求数为 2。跨过下一次重试时点，仍无第三次请求。', '只验了最终成功，成功后多发一次请求也能通过。'],
+      ['重试耗尽', 'P0', 0, 'TC03、TC04', '最多重试 2 次，分别模拟持续返回 500 和 503。', '两种错误都走同一条可重试分支。各请求 3 次后失败，均无第四次请求。', ''],
+      ['关闭重试', 'P0', 0, 'TC05', '关闭重试，首次请求就失败。', '任务失败，整个执行周期只发出 1 次请求。', ''],
+      ['次数边界', 'P1', 4, 'TC06', '假设允许重试 0～5 次，分别填 0、1、5、6。', '前三个配置能保存并回读，6 被拒绝，旧配置不变。', '只验证了 1 和 5，遗漏了零次与越界。'],
+      ['重试间隔', 'P1', 1, '', '间隔设为 1 秒，记录首次失败和再次发起请求的时间。', '两者相隔至少 1 秒。提前重试应触发失败。', ''],
+      ['总超时', 'P0', 1, '', '重试次数还有剩余，但下一次重试将超过总时限。', '总时限到达后任务超时结束，不再发出请求。', ''],
+      ['等待中取消', 'P1', 4, '', '在重试等待时取消任务，推进时钟越过重试时点。', '任务保持已取消，已排队的请求不会发出。', ''],
+      ['重复写入', 'P0', 3, '', '首次请求已在对端写入，但收到 503，再次请求成功。', '两次请求的幂等键相同，回读业务数据只有一条。', ''],
+      ['下游联动', 'P0', 2, '', '上游首次失败，等待后重试成功，观察下游启动时间。', '等待中不触发下游，成功后只触发一次。', ''],
+      ['异常分类', 'P1', 2, '', '请求返回 429，当前契约只约定了 500 和 503。', '请产品和接口负责人确认 429 能否重试、等待多久，再写预期。', '', true],
+      ['旧版兼容', 'P1', 5, '', '升级一个未配置重试字段的旧任务，首次请求失败。', '按示例兼容约定保持默认关闭。执行失败后不再发起请求。', ''],
+    ];
+    function basis(el) {
+      const bar = (label, value, total, tone) => {
+        const pct = Math.round(value * 100 / total) + '%';
+        return h('div', { class: 'cv-bar tone-' + tone },
+          h('span', null, label), h('span', { class: 'cv-track', 'aria-hidden': 'true' }, h('i', { style: { width: pct } })), h('b', null, pct));
+      };
+      function comparison(name, generated, adopted, covered) {
+        return h('div', { class: 'cv-plan' },
+          line(h('b', null, name), note('生成 ' + generated + ' 条，采纳 ' + adopted + ' 条')),
+          bar('用例采纳率', adopted, generated, 'violet'), bar('风险覆盖率', covered, 100, 'aqua'));
+      }
+      el.append(h('div', { class: 'col' },
+        heading('假设数据', '同一份清单有 100 个应测场景。哪组漏得少？'),
+        h('div', { class: 'cv-plans' }, comparison('方案 A', 50, 48, 40), comparison('方案 B', 120, 90, 85)),
+        h('div', { class: 'cg-verdict' }, 'A 的 48 条采纳用例覆盖 40 个场景，B 的 90 条覆盖 85 个。相同风险只计一次。选择方案前，还要看漏掉的风险有多严重、评审要花多久。'),
+        h('h4', { class: 'cv-heading' }, '这 100 个场景从哪来？'),
+        note('建议让覆盖分析 Agent 和用例生成 Agent 分开工作。前者先不看生成结果，从六类材料独立列出候选风险。下面以 HTTP 任务重试为例。'),
+        h('div', { class: 'cv-sources' }, sources.map(([name, action, example], i) =>
+          h('div', null, h('span', { class: 'cv-index' }, '0' + (i + 1)), h('div', null, h('b', null, name), note(action), h('div', { class: 'cv-example' }, example))))),
+        h('div', { class: 'cg-mini-note on' }, h('b', null, '由 QA 确认分母。'), ' 合并重复项，核对适用版本和优先级，冻结清单。未明确或暂时造不出来的场景单独标记，保留在范围内。代码和流量帮助发现风险，预期回查获批的需求与契约。'),
+        line(btn('检查 12 个重试场景 →', { kind: 'primary', onClick: () => openTab(1) }))));
+    }
+
+    const labels = { full: '完整', partial: '部分', missing: '缺失', pending: '待确认' };
+    const tones = { full: 'good', partial: 'orange', missing: 'bad', pending: 'gray' };
+    let active = 1;
+    const amended = new Set();
+    const critical = scenarios.map((s, i) => s[1] === 'P0' ? i : -1).filter(i => i >= 0);
+    const riskId = i => 'R' + String(i + 1).padStart(2, '0');
+    function state(i) {
+      const [, , , cases, , , gap, pending] = scenarios[i];
+      if (pending) return 'pending';
+      if (amended.has(i)) return 'full';
+      return !cases ? 'missing' : gap ? 'partial' : 'full';
+    }
+    function risks(el) {
+      const summary = h('div', { class: 'cv-summary', role: 'status' });
+      const panel = h('div', { class: 'cv-detail col', 'aria-live': 'polite' });
+      const entries = scenarios.map(([title], i) => h('button', {
+        type: 'button', class: 'cv-risk', onclick: () => { active = i; paint(); },
+      }, h('span', null, riskId(i)), h('b', null, title), h('small')));
+      const amend = btn('', { kind: 'primary', onClick: () => {
+        if (amended.has(active)) amended.delete(active);
+        else amended.add(active);
+        paint();
+      } });
+      const reset = btn('恢复初稿', { sm: true, onClick: () => { amended.clear(); active = 1; paint(); } });
+      const row = (name, text) => h('div', { class: 'cv-rule' }, h('b', null, name), h('div', null, text));
+      function paint() {
+        const totals = { full: 0, partial: 0, missing: 0, pending: 0 };
+        entries.forEach((button, i) => {
+          const key = state(i);
+          totals[key]++;
+          button.setAttribute('aria-pressed', String(i === active));
+          button.lastChild.className = 'tone-' + tones[key];
+          button.lastChild.textContent = labels[key];
+        });
+        summary.replaceChildren(h('strong', null, '完整覆盖 ' + totals.full + ' / ' + entries.length),
+          chip('P0 完整 ' + critical.filter(i => state(i) === 'full').length + ' / ' + critical.length, 'blue'),
+          ...['partial', 'missing', 'pending'].map(k => chip(labels[k] + ' ' + totals[k], tones[k])));
+        const [title, priority, source, cases, trigger, check, gap, pending] = scenarios[active];
+        const added = amended.has(active), canEdit = !pending && (gap || !cases);
+        const verdict = pending ? '规则尚未明确。保留问题，暂停生成确定性断言。'
+          : added ? '已按上面的条件和检查补齐设计。下一步还要准备数据并执行。'
+          : gap || (cases ? '前置、步骤、预期和判错条件齐全。' : '初稿没有对应的用例。可按上面的条件和检查补一条。');
+        amend.textContent = added ? '撤销本项补写' : cases ? '模拟补齐断言' : '模拟补写用例';
+        panel.replaceChildren(line(chip(riskId(active) + ' · ' + priority, 'blue'), h('b', null, title), chip(labels[state(active)], tones[state(active)])),
+          row('线索', sources[source][0]), row('用例', added ? (cases ? cases + ' · 已修订' : '补写 ' + riskId(active)) : cases || '无'),
+          row('触发', trigger), row(pending ? '待问' : '预期', check),
+          h('div', { class: 'cg-verdict ' + (state(active) === 'full' ? 'good' : 'warn') }, verdict));
+        amend.hidden = !canEdit;
+      }
+      el.append(h('div', { class: 'col' },
+        line(chip('独立演示', 'violet'), h('b', null, 'HTTP 任务失败后自动重试'), h('span', { class: 'grow' }), reset),
+        note('初稿完整覆盖 3 项。点选风险，核对前置、触发步骤、预期依据与判错条件。模拟补写后，分母仍是 12 项。'),
+        summary,
+        h('div', { class: 'cv-audit' },
+          h('div', { class: 'cv-list', role: 'group', 'aria-label': '重试风险清单' }, entries),
+          h('div', { class: 'cv-sheet col' }, panel, line(amend))),
+        note('先按编号、关键词和语义找候选，再逐项核对必要断言。一条用例可以覆盖多个风险，多条用例也可能只验证一个风险。部分覆盖不计入完整项。'),
+        h('div', { class: 'cg-mini-note on' }, h('b', null, '只补缺口，再独立复核。'), ' 生成 Agent 接收缺失场景和断言，QA 复审剩余风险。若环境只能持续失败，就保留「失败后恢复」为执行受阻，另写一条耗尽用例。'),
+        h('details', { class: 'cg-supplement cv-sample' },
+          h('summary', null, '机器怎么比对？查看 R02 初稿的风险记录'),
+          h('p', null, '覆盖分析 Agent 先写清判定条件，生成 Agent 独立写用例。二者按风险编号和语义匹配，逐项检查证据。只命中标题时，不能算完整覆盖。'),
+          code('risk_id: R02\npriority: P0\nsource: 示例验收条款 · 成功即停\ntrigger: 首次 503，第二次 200\nrequired: [任务成功, 总请求数为 2, 下一重试时点后无新请求]\nmatched_cases: [TC02]\nverified_by_design: [任务成功]\ngaps: [请求次数, 停止条件]\ncoverage: partial')),
+        line(btn('试试哪条断言能发现错误 →', { onClick: () => openTab(2) }))));
+      paint();
+    }
+    const root = tabs(scope, [
+      { label: '① 分母怎么定', render: basis },
+      { label: '② 找重试漏项', render: risks },
+      { label: '③ 验证检错能力', render: coverageMutation },
+      { label: '④ 判断能否准出', render: coverageValidation },
+    ]);
+    function openTab(i) {
+      root.show(i);
+      root.querySelector('.tabs-h .on').focus({ preventScroll: true });
+      root.scrollIntoView({ block: 'start' });
+    }
+    return root;
+  }
+
+  /* 本地比较预设轨迹。页面不发送请求，也不修改被测代码。 */
+  function coverageMutation(el) {
+    const note = (...kids) => h('div', { class: 'small', style: { color: 'var(--text-2)' } }, kids);
+    const normal = { state: '成功', responses: [503, 200], wait: 1000, keys: ['A', 'A'], writes: 1 };
+    const checks = [
+      ['最终状态', '任务成功', t => t.state === '成功'],
+      ['请求序列', '仅 503 → 200，成功即停', t => t.responses.join(',') === '503,200'],
+      ['重试间隔', '首次失败后至少等 1 秒', t => t.wait >= 1000],
+      ['幂等键', '所有请求沿用同一个键', t => !!t.keys[0] && t.keys.every(k => k === t.keys[0])],
+      ['业务结果', '回读后只有一条业务记录', t => t.writes === 1],
+    ];
+    const faults = [
+      ['收到 200 仍标记失败', { state: '失败' }],
+      ['成功后又发一次请求', { responses: [503, 200, 200], keys: ['A', 'A', 'A'] }],
+      ['等待 100 毫秒就重试', { wait: 100 }],
+      ['第二次把幂等键 A 换成 B', { keys: ['A', 'B'] }],
+      ['任务成功，却写入两条记录', { writes: 2 }],
+    ].map(([name, diff]) => [name, Object.assign({}, normal, diff)]);
+    const score = h('div', { role: 'status', 'aria-live': 'polite' });
+    const rows = h('div');
+    const boxes = checks.map(() => h('input', {
+      type: 'checkbox', onchange: draw, style: { flex: 'none', width: '16px', height: '16px', margin: '3px 0 0', accentColor: 'var(--c-violet)' },
+    }));
+    function preset(all) {
+      boxes.forEach((box, i) => { box.checked = all || i === 0; });
+      draw();
+    }
+    function draw() {
+      const enabled = checks.filter((_, i) => boxes[i].checked);
+      const baselineOK = enabled.every(([, , test]) => test(normal));
+      let caught = 0;
+      const list = faults.map(([name, trace]) => {
+        const different = checks.filter(([, , test]) => test(normal) && !test(trace));
+        const hit = different.filter(check => enabled.includes(check));
+        if (hit.length) caught++;
+        return h('div', { style: { display: 'grid', gridTemplateColumns: 'auto minmax(0,1fr)', gap: '9px', alignItems: 'start', padding: '7px 0', borderTop: '1px solid var(--border)' } },
+          hit.length ? chip('检出', 'good') : chip('漏过', 'warn'),
+          h('div', null, name, note((hit.length ? '触发' : '需补') + ' · ' + (hit.length ? hit : different).map(c => c[0]).join('、'))));
+      });
+      rows.replaceChildren(...list);
+      const control = !enabled.length ? '尚未选择断言' : baselineOK ? '正常轨迹通过所选断言' : '先修正断言，正常轨迹未通过';
+      const hint = caught === faults.length ? '这 5 种错误均可检出。重试耗尽、关闭开关和总超时还要分别验证。'
+        : '仍有 ' + (faults.length - caught) + ' 种错误能绕过检查。按提示补充断言。';
+      score.replaceChildren(h('b', null, '检出 ' + caught + ' / ' + faults.length + ' 种预设错误'), note(control + '。' + hint));
+    }
+    el.append(h('div', { class: 'col', style: { fontSize: '14px', overflowWrap: 'anywhere' } },
+      h('div', { class: 'row' }, chip('模拟演示', 'violet'), h('b', null, 'HTTP 任务重试成功，就能证明过程正确吗？')),
+      note('假设首次请求返回 503，后续均返回 200，最多重试 2 次。下面按示例验收规则比较预设轨迹，未运行真实服务，数字仅用于演示。'),
+      h('div', { class: 'grid c2' },
+        h('div', { class: 'col' },
+          h('div', { class: 'row' }, btn('只验最终状态', { onClick: () => preset(false) }), btn('补齐断言', { kind: 'primary', onClick: () => preset(true) })),
+          h('div', { class: 'cg-verdict good' }, h('b', null, '正常轨迹'), note('503 → 等 1 秒 → 200 → 停止。两次请求的幂等键均为 A，任务成功，只写入一条记录。')),
+          h('div', { role: 'group', 'aria-label': '选择用来验证重试行为的断言' }, checks.map(([name, expected], i) =>
+            h('label', { style: { display: 'flex', alignItems: 'flex-start', cursor: 'pointer', gap: '10px', padding: '7px 0' } },
+              boxes[i], h('div', null, h('b', null, name), note(expected)))))),
+        h('div', { class: 'card col', style: { padding: '12px 15px' } }, score, rows)),
+      h('div', { class: 'grid c2' },
+        note(h('b', null, '人工盲审检查漏了什么。'), ' QA 先独立写下最担心出错的场景，再看打乱顺序、隐藏来源的用例。分别记录人工补出的风险和 AI 独立发现的风险，争议项回到验收依据复核。'),
+        note(h('b', null, '变异测试检查能否发现错误。'), ' 用 ', h('a', { href: 'https://pitest.org/', target: '_blank', rel: 'noopener noreferrer' }, 'PIT'), ' 等工具改动被测代码，例如把重试上限从 2 改成 3，再重跑原本通过的测试。若仍通过，检查是否缺少持续失败场景或次数断言，并排查等价变异。上面的演示仅回放轨迹。'))));
+    preset(false);
+  }
+
+  function coverageValidation(el) {
+    const scenarios = [
+      {
+        label: '① 设计评审', counts: [24, 20, 0, 0], tone: 'warn',
+        title: '设计达到试点门槛，尚无执行证据。',
+        detail: '8 个验收点都有对应设计，P0 覆盖 5/5，P1 覆盖 19/20。4 项还缺测试数据，另 1 项 P1 未设计，需登记风险。',
+      },
+      {
+        label: '② 执行发现缺陷', counts: [24, 24, 24, 23], tone: 'bad',
+        title: '已执行的 24 项中有 23 项通过，仍需阻止上线。',
+        detail: '失败的是 P0。重试成功后又发起请求，造成重复处理。验收点通过 7/8，P0 通过 4/5，P1 通过 19/20。重大缺陷待修复和复测。',
+      },
+      {
+        label: '③ 修复后复测', counts: [24, 24, 24, 24], tone: 'good',
+        title: '示例门槛已满足，可交给发布评审。',
+        detail: '重大缺陷修复后复测通过，历史重大缺陷回归通过 3/3，规则冲突为零。验收点通过 8/8，P0 通过 5/5，P1 通过 19/20。剩余 1 项 P1 已获风险负责人接受，并记录补测期限。',
+      },
+    ];
+    const states = [
+      ['已设计', '前置、触发步骤与预期匹配'],
+      ['可执行', '数据、权限和环境已就绪'],
+      ['已执行', '有本版本的实际结果和证据'],
+      ['已通过', '该风险下的必测断言都通过'],
+    ];
+    const panel = h('div', { class: 'col', 'aria-live': 'polite', 'aria-atomic': 'true' });
+    function show(index) {
+      const s = scenarios[index];
+      panel.replaceChildren(
+        h('div', { class: 'cv-gate' }, states.map(([label, note], i) =>
+          h('div', { class: 'cg-kpi tone-' + ['violet', 'blue', 'aqua', s.tone][i] },
+            h('div', { class: 'cg-kpi-v' }, s.counts[i] + ' / 25'),
+            h('div', { class: 'cg-kpi-l' }, label),
+            h('div', { class: 'cg-kpi-n' }, note)))),
+        h('div', { class: 'cg-verdict ' + s.tone }, h('b', null, s.title), ' ', s.detail));
+    }
+    const select = seg({
+      options: scenarios.map((s, i) => ({ value: i, label: s.label })),
+      value: 0, onChange: show,
+    });
+    el.append(h('div', { class: 'col' },
+      h('div', { class: 'row' }, chip('建议方案', 'violet'), h('b', null, '五个指标分别回答什么问题？')),
+      h('div', { class: 'cg-mini-note' }, h('b', null, '精准性'), '看抽审用例中有多少符合需求、预期正确。', h('b', null, '完整性'),
+        '看预先列明的目标覆盖了多少。', h('b', null, '有效性'), '看系统真的出错时，断言能否发现。初稿与人工补写后的终稿分别计分。'),
+      h('div', { class: 'cg-scroll' }, table(['指标', '分子', '分母'], [
+        ['需求覆盖', '有有效用例验证的验收点数', '本次明确的全部验收点数'],
+        ['独立风险覆盖', '有用例触发并能判错的风险数', '评审确认的独立风险总数，按优先级分开算'],
+        ['业务规则覆盖', '有用例覆盖触发条件和预期结果的规则项数', '本次适用的规则项总数，例外单列'],
+        ['变更分支覆盖', '本次运行实际走到的变更分支数', '本次变更范围内可执行的分支总数'],
+        ['历史缺陷检出', '在缺陷版检出原问题且在修复版通过的缺陷数', '预先留出、适用且可复现的历史缺陷总数'],
+      ])),
+      h('div', { class: 'small' }, '前三项按设计核对，后两项需要执行证据。指标内每个目标只计一次，历史缺陷在生成时保密。分母为零标「不适用」，缺证据标「未验证」。'),
+      h('div', { class: 'row' }, chip('演示数据', 'orange'), h('b', null, '同一批 25 项风险，5 项 P0、20 项 P1。切换评审时点查看进度。')),
+      h('div', { class: 'row' }, select), panel,
+      h('div', { class: 'cg-mini-note on' }, h('b', null, '试点门槛示例　'),
+        '设计评审要求明确的验收点和 P0 全覆盖，P1 至少覆盖 95%。发布评审前按相同门槛检查实际通过的占比，适用的历史重大缺陷须全部回归通过，未处理的 P0 和关键规则冲突为零。重大缺陷修复后复测，剩余风险逐项确认责任人、接受决定和补测期限。最终上线还需结合其他发布条件。'),
+      h('div', { class: 'cv-note' }, '分支被执行过，只能说明走到了那里。还要验证关键结果与副作用。可参考 ',
+        h('a', { href: 'https://testing.googleblog.com/2020/08/code-coverage-best-practices.html', target: '_blank', rel: 'noopener noreferrer' }, 'Google 的代码覆盖实践'), '。')));
+    show(0);
+  }
+
   function caseJumpNav() {
     return h('nav', { class: 'cg-jumps', 'aria-label': '本页重点' }, [
-      ['cg-knowledge', '知识存储与召回'], ['cg-ledger', '230 条评审记录'], ['cg-revision', '修订与误拦'], ['cg-experiment', '知识库效果验证'], ['cg-interview', '面试追问'],
+      ['cg-knowledge', '知识存储与召回'], ['cg-ledger', '230 条评审记录'], ['cg-revision', '修订与误拦'], ['cg-coverage', '覆盖够不够'], ['cg-experiment', '知识库效果验证'], ['cg-interview', '面试追问'],
     ].map(([id, label]) => h('button', { type: 'button', onclick: () => {
       const target = document.getElementById(id);
       target.setAttribute('tabindex', '-1');
@@ -1295,6 +1547,8 @@
         ['新需求没有 Wiki 页怎么办？', '从需求提取模块、对象、动作、状态和接口。扩展别名，查目录和正文，再沿依赖找例外。先列出每个测试点的证据和缺口，审核后再保存关联。'],
         ['查到的和实测不一样，信谁？', '我会核对版本和适用环境。已确认的验收条款决定预期，运行记录描述现状。冲突保留两边证据，先暂停对应的验收断言。'],
         ['怎么证明 Wiki 值得维护？', '我会先做同题盲评。分别关掉、自动召回和人工指定 Wiki 规则。对比关键风险、错误预期和评审补写耗时，另计维护成本。这个对照还没有稳定的实测结果。'],
+        ['怎么判断 AI 写得够全？', '我会先让 QA 独立列出验收点和关键风险，核对每条用例的前置、触发条件和断言。比如重试耗尽测了六次，也没有验证恢复后会不会继续请求。初稿和补写后的覆盖分开报。'],
+        ['如果 AI 和评审都漏了同一项呢？', '我会用留出的历史缺陷做回放，在隔离环境里检查关键行为改错时用例能否失败。QA 先独立列风险再盲审。新发现的缺口另记并更新基准，保留原始分数。'],
         ['AI 生成的接口用例有多少？', '个人开发的 OpenAPI 生成流程累计新增 92 条接口用例。这条线单独计数，不并入试点的 230 条。'],
       ];
       el.append(h('div', { class: 'grid c2' }, prompts.map(([q, a]) => {
@@ -1309,7 +1563,7 @@
         return card;
       })));
     }
-    return tabs(scope, [{ label: '用一轮评审讲清楚', render: answerTab }, { label: '四个常见追问 · 点卡片翻面', render: drill }]);
+    return tabs(scope, [{ label: '用一轮评审讲清楚', render: answerTab }, { label: '六个常见追问 · 点卡片翻面', render: drill }]);
   }
 
 
@@ -1562,8 +1816,8 @@
     id: 'casegen', group: 'ai', icon: '📝',
     title: '用例生成：从需求文档到一批能评审的测试用例',
     short: '用例生成',
-    tags: ['知识召回', '230 条用例复核', '契约先行'],
-    lead: '从一条「已下线的任务能否试跑」的需求出发，看 Agent 怎样找业务规则、写断言、处理冲突。再回看一轮 <b>230 条用例</b>的评审，判断哪些改动保留了原来的测试目标。',
+    tags: ['知识召回', '230 条用例复核', '契约先行', '风险覆盖'],
+    lead: '从一条「已下线的任务能否试跑」的需求出发，看 Agent 怎样找业务规则、写断言、处理冲突。回看一轮 <b>230 条用例</b>的评审，再用失败重试的例子检查哪些场景漏了、哪条断言能发现错误。',
     resume: '主导测试助手能力落地，建设 5 个核心 Skill，覆盖数据构造，任务构造，用例生成，用例转自动化，线上问题自动回流自动化等。<br>个人开发基于 OpenAPI 规范文档自动生成用例的 Skill / Workflow，累计新增 92 条接口用例。',
     css: `
 .m-casegen .dg .is-dim { opacity: 0.45; }
@@ -1721,6 +1975,79 @@
 .m-casegen .cg-jumps button { color:var(--text-2); border:1px solid var(--border); background:var(--surface); font:inherit; font-size:13px; padding:6px 11px; border-radius:9px; cursor:pointer; }
 .m-casegen .cg-jumps button span { color:var(--c-violet); margin-left:3px; }
 .m-casegen .cg-jumps button:hover, .m-casegen .cg-jumps button:focus-visible { color:var(--text); border-color:var(--c-violet); }
+#cg-coverage .tabs { scroll-margin-top:calc(var(--top-h) + 12px); }
+#cg-coverage .tabs-h { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); }
+#cg-coverage .tabs-h button { min-height:38px; padding:6px; }
+#cg-coverage .tabs-b { font-size:14px; overflow-wrap:anywhere; }
+#cg-coverage .tabs-b [hidden] { display:none; }
+#cg-coverage .cv-note { font-size:13px; color:var(--text-2); line-height:1.6; }
+#cg-coverage .cv-plans, #cg-coverage .cv-audit { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+#cg-coverage .cv-plan, #cg-coverage .cv-sheet { border:1px solid var(--border); border-radius:var(--radius-sm); padding:13px 16px; }
+#cg-coverage .cv-plan .row { justify-content:space-between; margin-bottom:8px; gap:6px; }
+#cg-coverage .cv-bar { display:grid; align-items:center; grid-template-columns:5.4em 1fr 3em; gap:9px; font-size:13px; }
+#cg-coverage .cv-bar + .cv-bar { margin-top:6px; }
+#cg-coverage .cv-bar b { text-align:right; font:700 15px var(--mono); }
+#cg-coverage .cv-track { background:var(--surface-2); border-radius:4px; overflow:hidden; }
+#cg-coverage .cv-track i { display:block; height:11px; background:var(--tone); border-radius:4px; }
+#cg-coverage .cv-heading { font-size:16px; margin:5px 0 -6px; }
+#cg-coverage .cv-sources { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px 20px; }
+#cg-coverage .cv-sources > div { display:flex; align-items:baseline; gap:10px; border-top:1px solid var(--border); padding-top:9px; }
+#cg-coverage .cv-index { font:650 12px var(--mono); color:var(--c-violet); }
+#cg-coverage .cv-example { margin-top:3px; line-height:1.5; font-size:13px; }
+#cg-coverage .cv-summary { display:flex; flex-wrap:wrap; gap:7px; align-items:center; }
+#cg-coverage .cv-summary strong { font-size:17px; font-variant-numeric:tabular-nums; margin-right:6px; }
+#cg-coverage .cv-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+#cg-coverage .cv-risk { text-align:left; background:var(--surface); color:var(--text); border:1px solid var(--border); border-radius:9px; cursor:pointer; display:flex; flex-wrap:wrap; gap:3px 7px; padding:8px 9px; align-items:center; font:inherit; line-height:1.45; }
+#cg-coverage .cv-risk:hover, #cg-coverage .cv-risk[aria-pressed="true"] { border-color:var(--c-violet); }
+#cg-coverage .cv-risk[aria-pressed="true"] { background:color-mix(in srgb,var(--c-violet) 9%,var(--surface)); }
+#cg-coverage .cv-risk span { font:12px var(--mono); color:var(--text-2); }
+#cg-coverage .cv-risk b { font-size:13px; font-weight:600; }
+#cg-coverage .cv-risk small { margin-left:auto; font-size:12px; color:color-mix(in srgb,var(--tone) 70%,var(--text)); }
+#cg-coverage .cv-sheet { background:color-mix(in srgb,var(--c-violet) 3%,var(--surface)); justify-content:space-between; }
+#cg-coverage .cv-rule { display:grid; gap:12px; grid-template-columns:2.1em auto; }
+#cg-coverage .cv-rule b { color:var(--text-2); font-weight:500; }
+#cg-coverage .cv-detail .cg-verdict { margin-top:4px; }
+#cg-coverage .cv-gate { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:9px; }
+#cg-coverage .cv-gate .cg-kpi-n { color:var(--text-2); }
+#cg-coverage .cv-sample { margin-top:0; }
+#cg-coverage .cv-sample .codeblock { white-space:pre-wrap; overflow-wrap:anywhere; }
+#cg-coverage details p { margin:7px 0; }
+#cg-coverage button:focus-visible { outline:2px solid var(--c-violet); outline-offset:1px; }
+@media (max-width:1160px) {
+  #cg-coverage .cv-risk span { display:none; }
+  #cg-coverage .cv-audit { grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); }
+}
+@media (max-width:820px) {
+  #cg-coverage .cv-sources, #cg-coverage .cv-gate { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  #cg-coverage .cv-audit { grid-template-columns:minmax(0,1fr); }
+  #cg-coverage .cv-list { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
+@media (max-width:600px) {
+  #cg-coverage .tabs-h, #cg-coverage .cv-list { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  #cg-coverage .tabs-h button { font-size:12.5px; }
+  #cg-coverage .tabs-b, #cg-coverage .cv-plan, #cg-coverage .cv-sheet { padding:12px; }
+  #cg-coverage .cv-plans, #cg-coverage .cv-sources { grid-template-columns:minmax(0,1fr); gap:8px; }
+  #cg-coverage .cv-sources b { margin-right:8px; }
+  #cg-coverage .cv-sources .cv-note { display:inline; }
+  #cg-coverage .cv-list { gap:5px; }
+  #cg-coverage .cv-risk { min-height:38px; padding:6px 7px; gap:2px 4px; }
+  #cg-coverage .cv-risk b { font-size:12.5px; }
+  #cg-coverage .cv-summary strong { font-size:15px; }
+  #cg-coverage .cv-summary { gap:6px; }
+  #cg-coverage .cv-summary .chip { font-size:11.5px; padding-inline:6px; }
+  #cg-coverage .cg-scroll .tbl { min-width:0; font-size:12px; }
+  #cg-coverage .cg-scroll .tbl th, #cg-coverage .cg-scroll .tbl td { padding:6px 4px; white-space:normal; }
+  #cg-coverage .tabs-b .tbl th:first-child { width:5em; }
+  #cg-coverage .tabs-b .tbl th:nth-child(2) { width:39%; }
+  #cg-coverage .cg-supplement .tbl th:first-child { width:28%; }
+  #cg-coverage .cg-supplement .tbl { table-layout:fixed; }
+  #cg-coverage .cg-kpi { padding:9px; }
+  #cg-coverage .cv-gate .cg-kpi-v { font-size:15px; }
+  #cg-coverage .cv-gate .cg-kpi-n { font-size:11.5px; }
+  #cg-coverage .seg { flex-wrap:wrap; }
+  #cg-coverage .seg button { font-size:12.5px; min-height:36px; flex:auto; }
+}
+
 .m-casegen .cg-full-note { margin-top:12px; font-size:13px; color:var(--text-2); }
 .m-casegen .cg-exp { display:grid; grid-template-columns:minmax(205px, 30%) minmax(0,1fr); align-items:start; gap:20px; }
 .m-casegen .cg-choices { display:flex; flex-direction:column; gap:7px; }
@@ -1856,6 +2183,20 @@
           liftWaterfallStage(scope),
           h('p', { class: 'cg-full-note' }, '新版共 194 条，其中 179 条沿用旧编号（92.3%），15 条新增（7.7%）。两个比例都只描述用例构成。衡量漏测需要独立列出关键风险，再逐项核对。')),
 
+        section('AI 写的用例，覆盖得够全吗？', { id: 'cg-coverage', hint: '评估方案 · 以下数字均为演示' },
+          h('p', null, '采纳率看生成的用例有多少被采用。覆盖率要先回答应该测什么，再看每个风险有没有能发现错误的断言。'),
+          coverageLab(scope),
+          h('details', { class: 'cg-supplement' },
+            h('summary', null, '怎么用历史需求验证覆盖效果？看一份对照报告示例'),
+            h('p', null, '建议分层抽取 30～50 个历史需求。QA 对照最终用例、测试缺陷和上线后问题，独立标注风险。只向生成模型开放当时可获得的资料，隐藏后续结论和方案来源，再由 QA 盲审。'),
+            h('div', { class: 'cg-scroll' }, table(['假设数据', '只读需求', '加业务 Wiki', '再加代码变更'], [
+              ['需求覆盖率', '90%', '94%', '96%'],
+              ['风险场景覆盖率', '61%', '78%', '88%'],
+              ['历史缺陷检出率', '42%', '65%', '81%'],
+            ])),
+            h('p', { class: 'small' }, '示例仅展示报告读法。实际比较要固定同一批需求、模型、提示词和预算，逐项报告分子、分母和差异。历史缺陷需在缺陷版本与修复版本上分别执行，只有文档时标记为未验证。'),
+            h('p', { class: 'small' }, '同时记下 AI 遗漏的人工风险、AI 独立补出的有效风险、双方都遗漏的事后问题。新增风险进入下一版清单，同一轮比较保留相同分母。'))),
+
         section('知识库到底帮了多少忙？', { id: 'cg-experiment', hint: '待验证方案 · 五组同题对照' },
           h('p', null, '建议先按新功能、规则变更和跨模块回归选取 30～50 个需求。下面每次只比较两组，区分缺少知识、检索失误和生成错误。'),
           wikiComparison()),
@@ -1940,6 +2281,11 @@
             { t: '这是零误拦时的推演，还要抽查被拦用例和总耗时', ok: true, why: '当 179 条全部保留，分母从 230 降到 204，比例自然上升。还需要比较实际节省的评审时间与漏掉的风险。' },
             { t: '已经证明关键风险全部覆盖', why: '风险覆盖需要独立的风险清单和断言证据。' },
           ] }),
+          quiz({ q: '任务首次失败、第二次成功。用例只检查最终成功，能证明恢复后停止重试吗？', opts: [
+            { t: '可以，任务已成功', why: '第三次请求即便重复写入，最终状态也可能仍然成功。' },
+            { t: '还要验证总共请求两次，越过下一个重试时点仍没有新请求', ok: true, why: '该断言能识别恢复后仍然重试的错误。若有写入副作用，还需回读业务结果。' },
+            { t: '增加更多持续失败的错误码即可', why: '重试耗尽和失败后恢复是两条路径，需要分别构造。' },
+          ] }),
           quiz({ q: '同一批需求中，由 QA 指定 Wiki 规则的结果好于 Agent 自动检索。下一步先查什么？', opts: [
             { t: '查看漏掉的规则、版本、别名和例外依赖', ok: true, why: '两组都用相同的 Wiki。如果正确规则存在，先查自动检索在哪一步漏掉它，再检查是否正确使用。' },
             { t: '把需求完成后的正式用例加入输入', why: '这会把答案带入评测。复盘时只能使用当时可见的资料。' },
@@ -1948,6 +2294,10 @@
 
         section('面试追问怎么答？', { id: 'cg-interview', hint: '先讲分母，再举例子，最后说验证方法' },
           caseGenInterviewCoach(scope)));
+      // 直达覆盖评估。路由渲染结束后，页面框架会先把滚动位置重置到顶部。
+      if (location.hash === '#/casegen/coverage') {
+        scope.timeout(() => body.querySelector('#cg-coverage').scrollIntoView({ block: 'start', behavior: 'instant' }), 0);
+      }
     },
   });
 })();
