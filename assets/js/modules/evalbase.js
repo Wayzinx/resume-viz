@@ -1540,6 +1540,277 @@
     return st.el;
   }
 
+  /* ============ 11D 评测抖动、统计误差与上线门禁风险实验室 ============ */
+  function varianceStatsLab(scope) {
+    /* Tab 1: 六场景题量、单题权重与 95% 置信区间尺 */
+    function ciRulerTab(el) {
+      const SCENES = [
+        {
+          id: 'search', name: '找数问数（12 题）', n: 12, unitW: '8.3pp', drop20: '2.4 题', val: 62.32, valTxt: '62.32 分',
+          se: '单题 8.3pp', ciTxt: '[39%, 86%]（Wilson）', lo: 39, hi: 86, cmp: 45.42, cmpLab: '旧基线 45.42',
+          sig: 'bad', badge: '🚨 噪声覆盖：+16.9 分不成立',
+          note: '<b>小集剧烈抖动真相：</b>12 题里每道题就是 <b>8.3pp</b>，+16.9 分仅仅是 <b>2 道题的差别</b>，Wilson 95% 区间宽达 <code>[39%, 86%]</code>。拿它证明「找数专项集净增益」经不起追问，只能当方向性信号——<b>小集不要报百分比，要报题数（如对 8 题、差 2 题）！</b>',
+        },
+        {
+          id: 'ade', name: 'ADE-bench（75 题）', n: 75, unitW: '1.33pp', drop20: '15 题', val: 78.6, valTxt: '78.6%（59/75）',
+          se: '4.7pp', ciTxt: '±9.3pp（[69.3%, 87.9%]）', lo: 69.3, hi: 87.9, cmp: 69.3, cmpLab: '对照组 52/75',
+          sig: 'warn', badge: '⚠️ 唯一实测重复批：52 / 50 / 49',
+          note: '<b>唯一有确凿重复运行数据的场景：</b>同一配置的对照组 Claude Code + GLM5.2 跑出三条独立批次 <b>52 / 50 / 49</b>（最多差 3 题 = <b>4pp</b>）；如果不做配对比较，领先 9pp 也仅约 1.4 个 SE。团队因此把验收口径定死为 <b>n ≥ 3、成对比较、真回归为 0</b>。',
+        },
+        {
+          id: 'dev', name: '域内开发（110 题）', n: 110, unitW: '0.91pp', drop20: '22 题', val: 79.1, valTxt: '79.1%（参考口径）',
+          se: '3.9pp', ciTxt: '±7.6pp（[71.5%, 86.7%]）', lo: 71.5, hi: 86.7, cmp: 75.0, cmpLab: '假设基线 75%',
+          sig: 'warn', badge: '⚠️ 单次 ±7.6pp 波动带',
+          note: '<b>110 题规模：</b>单题权重 0.91pp，单次运行标准误约 <b>3.9pp</b>（95% 区间 ±7.6pp）。4~5pp 的正常抖动完全可能吃掉一次真实优化；而且约 100 题时正态近似 95% 区间实际只覆盖约 <b>92.5%</b>，应改用 Wilson 区间并配对比较。',
+        },
+        {
+          id: 'qa', name: '通用问答（198 题）', n: 198, unitW: '0.51pp', drop20: '39 题', val: 87.63, valTxt: '87.63%（另口径 92%）',
+          se: '1.9pp', ciTxt: '±3.8pp（[83.8%, 91.4%]）', lo: 83.8, hi: 91.4, cmp: 86.77, cmpLab: '对照口径 86.77%',
+          sig: 'bad', badge: '🚨 0.86pp 提升纯属噪声',
+          note: '<b>经典误判警示：</b>通用问答「<b>87.63% 比 86.77% 提升 0.86pp</b>」完全是噪声——差值不到半个标准误（198 题高水位 SE≈1.9pp、95% CI ±3.8pp），在这个题量上根本不可观测！',
+        },
+        {
+          id: 'ops', name: '智能运维（206 / 254 题）', n: 206, unitW: '0.40–0.49pp', drop20: '41–50 题', val: 96.12, valTxt: '96.12%（4 版口径）',
+          se: '1.35 / 1.23pp', ciTxt: '±2.6 / ±2.4pp（上界 98.8%）', lo: 93.5, hi: 98.8, cmp: 98.0, cmpLab: '冲刺目标 98%',
+          sig: 'bad', badge: '🚨 96% 冲 98% 落入噪声内',
+          note: '<b>目标比精度更细：</b>206 题的 SE=1.35pp，96.12% 的 95% 区间上界已到 <b>98.8%</b>——「达到 98%」和「停在 96%」在这套题量上无法与噪声区分！另：<code>94.85 / 96.12 / 96.6 / 96.91</code> 是 4 个不同题库版本的口径差（含题库质量与快照完整度变化），<b>不能算采样抖动</b>。',
+        },
+        {
+          id: 'org', name: '组织级总集（611 题）', n: 611, unitW: '0.16pp', drop20: '122 题', val: 88.0, valTxt: '611 题总集（示意水位）',
+          se: '1.2pp', ciTxt: '±2.4pp（[85.6%, 90.4%]）', lo: 85.6, hi: 90.4, cmp: 68.0, cmpLab: '假设跌 20pp',
+          sig: 'good', badge: '✅ 大集不可能抖掉 20pp',
+          note: '<b>为什么「大集平稳、小集剧烈跳变」：</b>611 题掉 20pp 等于同时答错 <b>122 道题</b>，绝不可能靠采样抖动发生——大集真掉了 20pp，只可能是换了题、换了快照或换了模型版本；但 6 条链路的数据集成集样本极小，同样撑不起稳定性结论。',
+        },
+      ];
+      let cur = 0;
+      const kpis = h('div', { class: 'grid c4' });
+      const ruler = h('div', { class: 'card col' });
+      const verdict = h('div', { class: 'eb-verdict' });
+
+      function paint() {
+        const s = SCENES[cur];
+        kpis.textContent = '';
+        [
+          ['单题权重（1/n）', s.unitW, '总题量 n = ' + s.n, s.n <= 20 ? 'bad' : s.n <= 100 ? 'warn' : 'blue'],
+          ['掉 20pp ≈ 掉几题', s.drop20, s.n <= 20 ? '小集极易跳变' : '大集不可能靠抖动掉 20pp', s.n <= 20 ? 'bad' : 'good'],
+          ['单次标准误 SE', s.se, '公式 √(p(1-p)/n)', 'violet'],
+          ['95% 置信区间', s.ciTxt, s.badge, s.sig],
+        ].forEach(([l, v, n, tone]) => {
+          kpis.appendChild(h('div', { class: 'eb-kpi tone-' + tone }, h('div', { class: 'eb-kpi-v' }, v), h('div', { class: 'eb-kpi-l' }, l), h('div', { class: 'eb-kpi-n' }, n)));
+        });
+
+        const clampCls = (x) => (x < 18 ? ' near-l' : x > 82 ? ' near-r' : '');
+        ruler.textContent = '';
+        ruler.append(
+          h('div', { class: 'row' },
+            h('span', { class: 'eb-k' }, '95% 置信区间透视尺（0% – 100%）'),
+            h('span', { class: 'grow' }),
+            chip(s.badge, s.sig)),
+          h('div', { class: 'eb-ci-ruler' },
+            h('div', { class: 'eb-ci-track' },
+              h('div', { class: 'eb-ci-band tone-' + s.sig, style: { left: s.lo + '%', width: Math.max(2, s.hi - s.lo) + '%' } }),
+              h('div', { class: 'eb-ci-pt' + clampCls(s.val), style: { left: s.val + '%' } }, h('span', null, '当前 ' + s.val + '%')),
+              h('div', { class: 'eb-ci-cmp' + clampCls(s.cmp), style: { left: s.cmp + '%' } }, h('span', null, s.cmpLab))),
+            h('div', { class: 'eb-ci-ticks mono' }, ['0%', '25%', '50%', '75%', '100%'].map((t) => h('span', null, t)))));
+
+        verdict.className = 'eb-verdict ' + (s.sig === 'good' ? 'good' : s.sig === 'bad' ? 'bad' : 'warn');
+        verdict.innerHTML = s.note;
+      }
+
+      el.append(
+        h('p', { class: 'small', style: { color: 'var(--text-2)', marginBottom: '8px' }, html: '<b>先给结论：</b>当前体系未建「同题集常规重跑公布波动区间」机制（门禁仅看单轮 <code>pass@1 = 1.0</code>）。大集不会随机掉 20pp，但 <b>4~5pp 抖动真实存在</b>；小集（12 题）一道题就占 8.3pp。点各场景看测量精度：' }),
+        h('div', { style: { marginBottom: '10px' } }, seg({ options: SCENES.map((s, i) => ({ value: i, label: s.name })), value: 0, onChange: (i) => { cur = i; paint(); } })),
+        kpis,
+        h('div', { style: { marginTop: '10px' } }, ruler),
+        h('div', { style: { marginTop: '10px' } }, verdict),
+        h('div', { class: 'grid c4', style: { marginTop: '12px' } },
+          [
+            ['CV < 10%', '内部标准 · 变异系数', '10%~30% 中波动 · >30% 高波动（配 pass@k/pass^k）', 'blue'],
+            ['σ ≈ 0.2pp', 'HealthBench 标尺', '整套重跑 16 次（含采样+Judge），配 worst-at-k', 'good'],
+            ['24 / 25 落噪声', 'Terminal-Bench 2.0', '89 题每题≥5 次，ICC 0.5~0.8，相邻排名几乎难分', 'orange'],
+            ['3–5 次 · σ>10%', '通用稳定性判据', '重要评估跑 3–5 次报均值±标准差，>10% 判不稳', 'violet'],
+          ].map(([v, l, n, tone]) => h('div', { class: 'eb-kpi tone-' + tone }, h('div', { class: 'eb-kpi-v' }, v), h('div', { class: 'eb-kpi-l' }, l), h('div', { class: 'eb-kpi-n' }, n)))));
+      paint();
+    }
+
+    /* Tab 2: 三类误差拆解 + Judge 高方差作筛选信号 */
+    function errorSplitTab(el, sc) {
+      const ERRS = [
+        {
+          k: 'sample', lab: '🎲 ① 模型采样 + Judge 波动', canRepeat: '✅ 重复跑可降（方差 → 1/k）', tone: 'blue',
+          what: '同一道题换个措辞或采样路径，就可能从判对变判错；ADE 对照组实测三批 <b>52 / 50 / 49（差 4pp）</b>。',
+          why: '真正会抖的只有最后的 <b>LLM 采样与 Judge</b> 这一段；前置的 <b>AST 等价、existence+equality 双判、终态回读、工具调用契约几乎零方差</b>——这正是「先硬后软」不被噪声冲垮的原因！',
+        },
+        {
+          k: 'item', lab: '🎯 ② 题目抽样误差', canRepeat: '❌ 重复跑降不了（取决于题量 n）', tone: 'orange',
+          what: '12 题、75 题的小集，换一批题分数就会变；100 题下正态近似 95% 区间实际仅覆约 <b>92.5%</b>。',
+          why: '不能靠多跑几遍消灭题目抽样误差！解法：<b>扩题量</b>、小集改 <b>Wilson / 贝叶斯区间</b>、同一任务族出的多题必须按组算<b>聚类标准误（可达普通 SE 的 3 倍以上）</b>。',
+        },
+        {
+          k: 'drift', lab: '🌪️ ③ 环境与配置漂移（流程误差）', canRepeat: '🚨 破坏力大一个量级，重跑无效', tone: 'bad',
+          what: '快照覆盖、Judge 版本或题库版本变了（如运维 291→206 含题库质量与快照完整度变化）；更极端的如 badcase 挖掘首周因打标顺序/漏标/误判直接跌到 <b>14.66%</b>。',
+          why: '这类跳变<b>不能靠多跑几次解决，只能靠先冻结三样（题集+快照+Judge）与修口径</b>；把口径变化当模型提升会彻底混淆归因。',
+        },
+      ];
+      let cur = 0;
+      const box = h('div', { class: 'col' });
+
+      function paintErr() {
+        const e = ERRS[cur];
+        box.textContent = '';
+        box.append(
+          h('div', { class: 'row' }, h('b', null, e.lab), chip(e.canRepeat, e.tone)),
+          h('div', { class: 'grid c2 eb-top' },
+            h('div', { class: 'eb-pit-blk bad', html: '<b>在这套评测里的表现：</b>' + e.what }),
+            h('div', { class: 'eb-pit-blk good', html: '<b>工程应对与本质：</b>' + e.why })));
+      }
+
+      // Judge variance as signal visual 5-run strip plot (zero overlap at any viewport)
+      const dotPlot = (title, scores, sd, tone, tag, desc) => {
+        const rows = h('div', { class: 'eb-jrows' },
+          scores.map((v, idx) => h('div', { class: 'eb-jrow' },
+            h('span', { class: 'eb-jidx mono' }, '#' + (idx + 1)),
+            h('div', { class: 'eb-jtrack' },
+              h('div', { class: 'eb-jline' }),
+              h('i', { class: 'eb-jdot tone-' + tone, style: { left: ((v - 55) / 45) * 100 + '%' }, title: '第' + (idx + 1) + '次：' + v }, String(v))))));
+        return h('div', { class: 'card col' },
+          h('div', { class: 'row' }, h('b', null, title), h('span', { class: 'grow' }), chip(tag, tone)),
+          rows,
+          h('div', { class: 'eb-jticks mono' }, ['55', '70', '85', '100'].map((t) => h('span', null, t))),
+          h('div', { class: 'small', style: { color: 'var(--text-2)' }, html: '5 次 Judge：<code>' + scores.join(' / ') + '</code>（标准差 <b>σ = ' + sd + '</b>）— ' + desc }));
+      };
+
+      el.append(
+        h('p', { class: 'small', style: { color: 'var(--text-2)', marginBottom: '8px' }, html: '波动的影响是<b>不对称的</b>：确定性硬判几乎零方差，受损的是小样本结论和卡阈值门禁。先把三类误差彻底拆开，绝不混为一谈：' }),
+        h('div', { style: { marginBottom: '10px' } }, seg({ options: ERRS.map((e, i) => ({ value: i, label: e.lab })), value: 0, onChange: (i) => { cur = i; paintErr(); } })),
+        h('div', { class: 'card col' }, box),
+        h('div', { class: 'eb-k', style: { margin: '14px 0 6px' } }, '💡 反直觉高阶技巧：Judge 方差大的题不是噪声，而是人工复核的黄金信号！'),
+        h('div', { class: 'grid c2 eb-top' },
+          dotPlot('稳定题 A（低方差）', [83, 82, 84, 83, 83], '0.7', 'good', '机器结论稳 · 跳过人审', '多次打分高度收敛，随机抽到它白费专家时间。'),
+          dotPlot('模糊题 B（高方差）', [92, 65, 88, 70, 85], '11.9', 'bad', '🚨 优先送人工复核', '暴露回答与细则的「模糊地带」，拿方差排序筛选比随机抽检高效得多！')));
+      paintErr();
+    }
+
+    /* Tab 3: 上线门禁三大风险（误拦 · 漏放 · 阈值赌博模拟器） */
+    function gateRiskTab(el) {
+      let risk = 'gamble', trueP = 95.5, se = 1.5;
+      const panel = h('div', { class: 'col' });
+
+      // Deterministic pseudo-random normal sample helper for repeatable crisp demos
+      let seed = 42;
+      function nextNorm() {
+        seed = (seed * 1664525 + 1013904223) % 4294967296;
+        const u1 = Math.max(1e-6, seed / 4294967296);
+        seed = (seed * 1664525 + 1013904223) % 4294967296;
+        const u2 = seed / 4294967296;
+        return Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+      }
+
+      function paint() {
+        panel.textContent = '';
+        if (risk === 'fp') {
+          panel.append(
+            h('div', { class: 'eb-pit-blk bad', html: '<b>🚫 风险 ① 误拦（最常见）：</b>Skill 门禁目前仅跑单轮 <code>pass@1 = 1.0</code>（<code>pass^k</code> 按 k=3 分桶 <code>3/3 · 1~2/3 · 0/3</code> 仍在待做项），任意一道 P0 被采样抖动碰到就会整批阻断。' }),
+            h('div', { class: 'grid c3' },
+              [
+                ['① 2 条对照题防误杀', '专门校验「正确行为别被一刀切杀掉」', 'blue'],
+                ['② 非 P0 连续两轮退化才拦', '单轮非 P0 波动只记趋势，避免草木皆兵', 'aqua'],
+                ['③ 真误拦走人工放行', '配「任一 P0 从对变错即拦」绕开均分抖动，但无波动区间数据', 'violet'],
+              ].map(([t, d, tone]) => h('div', { class: 'eb-kpi tone-' + tone }, h('div', { class: 'eb-kpi-l' }, t), h('div', { class: 'eb-kpi-n' }, d)))));
+        } else if (risk === 'fn') {
+          panel.append(
+            h('div', { class: 'eb-pit-blk bad', html: '<b>🕳️ 风险 ② 漏放 & 过拟合噪声：</b>区间宽意味着「真从 96% 掉到 94%」完全看不出来；如果在 32 条回归集上反复调优，很容易把模型过拟合到这 32 题的噪声上。' }),
+            h('div', { class: 'grid c2 eb-top' },
+              h('div', { class: 'eb-mini-note on', html: '<b>⛔ 堵住抽签式过关：</b>明令禁止「失败后重跑到绿再覆盖首跑」——首次失败必须保留在案！' }),
+              h('div', { class: 'eb-mini-note', html: '<b>🛡️ 防 32 题过拟合：</b>建立<b>独立保留集 + 变体包</b>，用<b>逐题四象限比较</b>（基线 vs 候选）替代只看均分。' })));
+        } else {
+          const runs = [];
+          let passCnt = 0;
+          for (let i = 0; i < 10; i++) {
+            const obs = Math.min(100, Math.max(85, +(trueP + nextNorm() * se).toFixed(1)));
+            const ok = obs > 95.0;
+            if (ok) passCnt++;
+            runs.push({ i: i + 1, obs, ok });
+          }
+          const grid = h('div', { class: 'eb-g10' }, runs.map((r) =>
+            h('div', { class: 'eb-run ' + (r.ok ? 'ok' : 'no') },
+              h('small', { class: 'mono' }, '#' + r.i),
+              h('b', { class: 'mono' }, r.obs.toFixed(1) + '%'),
+              h('span', null, r.ok ? '✅ 放行' : '⛔ 阻断'))));
+          const flip = passCnt > 0 && passCnt < 10;
+          panel.append(
+            h('div', { class: 'row' },
+              slider({ label: '同一版本真实水平', min: 93, max: 98, step: 0.5, value: trueP, fmt: (v) => v.toFixed(1) + '%', onInput: (v) => { trueP = v; paint(); } }),
+              slider({ label: '单次测量 SE', min: 0.5, max: 2.5, step: 0.25, value: se, fmt: (v) => '±' + v.toFixed(2) + 'pp', onInput: (v) => { se = v; paint(); } }),
+              btn('🎲 再掷 10 次门禁', { sm: true, kind: 'primary', onClick: () => { seed += 7919; paint(); } })),
+            h('div', { class: 'eb-k' }, '硬门槛演示：核心场景通过率 > 95.0% 才准发布（P0=100% · 3 分率 95%）：'),
+            grid,
+            h('div', { class: 'eb-verdict ' + (flip ? 'bad' : 'good'), html: flip
+              ? '<b>🎰 阈值成了赌博！</b>完全同一个版本（真实 ' + trueP.toFixed(1) + '%），在 SE=±' + se.toFixed(2) + 'pp 噪声下跑 10 次：<b>' + passCnt + ' 次放行、' + (10 - passCnt) + ' 次阻断</b>！评审以为标准飘移，其实根源是<b>判定标准比测量精度更细</b>——阈值必须设在 <b>2×SE 之外</b>，或把不可豁免的 P0 硬门槛与带区间的分数门槛彻底分开！'
+              : '<b>✅ 离阈值超过 2×SE（10 次结论完全一致）：</b>真实水平 ' + trueP.toFixed(1) + '% 远离 95% 门禁线超过 2 倍标准误，放行/阻断决策不再靠掷骰子！' }));
+        }
+      }
+
+      el.append(
+        h('div', { class: 'row', style: { marginBottom: '10px' } },
+          seg({ options: [
+            { value: 'gamble', label: '🎰 ③ 阈值赌博模拟' },
+            { value: 'fp', label: '🚫 ① 误拦与防误杀' },
+            { value: 'fn', label: '🕳️ ② 漏放与防过拟合' },
+          ], value: 'gamble', onChange: (v) => { risk = v; paint(); } }),
+          h('span', { class: 'grow' }),
+          chip('核心结论：风险来自标准比精度更细', 'orange')),
+        panel);
+      paint();
+    }
+
+    /* Tab 4: 按顺序补齐 4 件事 + 立刻可改 5 件事 */
+    function actionPlanTab(el) {
+      const BUILD = [
+        { k: '① 冻结三样再跑', tone: 'blue', txt: '锁定<b>同一版题集 + 同一快照 + 同一 Judge 模型与 Prompt</b>，否则测出来的是环境漂移而不是模型抖动。' },
+        { k: '② k=3 起按题配对', tone: 'aqua', txt: '先算每道题 k 次的均值，再按题算标准误或 Bootstrap；<b>绝不要把每次运行当独立样本</b>，否则算出的置信区间会窄到只有应有宽度的一半！' },
+        { k: '③ 按题分桶治理', tone: 'violet', txt: '不只看总分，拆成 <b>3/3（稳定全对）/ 1~2/3（概率波动）/ 0/3（稳定必错）</b> 三桶——把概率波动题挑出来，能下沉确定性校验的直接下沉，不靠 Prompt 赌概率。' },
+        { k: '④ 小集 Wilson + 聚类 SE', tone: 'orange', txt: '100 题以下弃用正态近似（95% 区间会缩水到 92.5%），改用 <b>Wilson / 贝叶斯区间</b>；同一任务族出的多题按组算<b>聚类标准误（可达普通 SE 3 倍+）</b>。' },
+      ];
+      let cur = 0;
+      const bRow = h('div', { class: 'grid c4' });
+      const bMsg = h('div', { class: 'eb-verdict good' });
+      const bBtns = BUILD.map((b, i) => {
+        const btnEl = h('button', { type: 'button', class: 'eb-ms tone-' + b.tone, onclick: () => { cur = i; paintB(); } },
+          h('b', null, b.k), h('small', null, '点看落地要点'));
+        bRow.appendChild(btnEl);
+        return btnEl;
+      });
+      function paintB() {
+        bBtns.forEach((b, i) => b.classList.toggle('on', i === cur));
+        bMsg.innerHTML = '<b>' + BUILD[cur].k + '：</b>' + BUILD[cur].txt;
+      }
+
+      const NOW5 = [
+        ['1. 点估计必带区间', '至少报 ±1.96 SE；目标线与阈值必须设在 2×SE 之外，否则应扩题量而非瞎改标准', 'blue'],
+        ['2. 小集报题数不报百分比', '如 12 题直报「对 8 题、差 2 题」并配 Wilson 区间，杜绝 8.3pp/题的百分比误导', 'aqua'],
+        ['3. 版本对比只做同题配对', '基线分支与候选分支在同批题交错跑，彻底消去题目难度方差（如 ADE n≥3）', 'violet'],
+        ['4. 先题均值 + 同族聚类 SE', '不把多次运行混成独立样本；同一任务族拆出的多题必须按组计算聚类标准误', 'orange'],
+        ['5. Judge 高方差当人审筛选器', '优先把多次打分 σ 大的模糊题（如 σ=11.9）推给专家复核，效率远胜随机抽检', 'good'],
+      ];
+      el.append(
+        h('div', { class: 'eb-k' }, '如果要补齐重复波动验证体系，按顺序做四件事（点卡片看细则）：'),
+        bRow,
+        h('div', { style: { marginTop: '8px' } }, bMsg),
+        h('div', { class: 'eb-k', style: { margin: '14px 0 6px' } }, '不用等大改造，今天就能立刻落地的五条统计纪律：'),
+        h('div', { class: 'grid c2' }, NOW5.map(([t, d, tone]) =>
+          h('div', { class: 'eb-kpi tone-' + tone }, h('div', { class: 'eb-kpi-l' }, t), h('div', { class: 'eb-kpi-n' }, d)))));
+      paintB();
+    }
+
+    return tabs(scope, [
+      { label: '📊 ① 六场景标准误与区间尺', render: ciRulerTab },
+      { label: '🔬 ② 三类误差与 Judge 信号', render: errorSplitTab },
+      { label: '🚦 ③ 门禁误拦/漏放/阈值赌博', render: gateRiskTab },
+      { label: '🛠️ ④ 补齐 4 步与立改 5 件事', render: actionPlanTab },
+    ]);
+  }
+
   /* ============ 17 面试 15 秒卡点演练 + 避坑翻牌 ============ */
   function pitchCoach(scope) {
     function rhythmTab(el, sc) {
@@ -2848,10 +3119,34 @@
 .m-evalbase .eb-ms.on { background: color-mix(in srgb, var(--tone, var(--c-blue)) 14%, var(--surface)); border-color: var(--tone, var(--c-blue)); box-shadow: var(--shadow-sm); }
 .m-evalbase .eb-ms b { font-size: 12px; }
 .m-evalbase .eb-ms small { font-size: 11px; color: var(--text-3); }
+.m-evalbase .eb-ci-ruler { padding: 26px 8px 6px; }
+.m-evalbase .eb-ci-track { position: relative; height: 10px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); }
+.m-evalbase .eb-ci-band { position: absolute; top: -2px; bottom: -2px; border-radius: 999px; background: color-mix(in srgb, var(--tone, var(--c-blue)) 32%, transparent); border: 1.5px solid var(--tone, var(--c-blue)); transition: left 0.25s, width 0.25s; }
+.m-evalbase .eb-ci-pt { position: absolute; top: 50%; width: 12px; height: 12px; border-radius: 50%; background: var(--c-blue); border: 2px solid var(--surface); transform: translate(-50%, -50%); transition: left 0.25s; }
+.m-evalbase .eb-ci-pt span { position: absolute; bottom: 15px; left: 50%; transform: translateX(-50%); font-family: var(--mono); font-size: 11px; font-weight: 700; color: var(--c-blue); white-space: nowrap; }
+.m-evalbase .eb-ci-cmp { position: absolute; top: -7px; bottom: -7px; width: 2px; background: var(--bad); transform: translateX(-50%); transition: left 0.25s; }
+.m-evalbase .eb-ci-cmp span { position: absolute; top: 24px; left: 50%; transform: translateX(-50%); font-family: var(--mono); font-size: 11px; font-weight: 700; color: var(--eb-ink-bad); white-space: nowrap; }
+.m-evalbase .eb-ci-pt.near-l span, .m-evalbase .eb-ci-cmp.near-l span { left: 0; transform: none; }
+.m-evalbase .eb-ci-pt.near-r span, .m-evalbase .eb-ci-cmp.near-r span { left: auto; right: 0; transform: none; }
+.m-evalbase .eb-ci-ticks { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-3); margin-top: 22px; }
+.m-evalbase .eb-jrows { display: flex; flex-direction: column; gap: 4px; margin-top: 2px; }
+.m-evalbase .eb-jrow { display: grid; grid-template-columns: 24px minmax(0, 1fr); align-items: center; gap: 8px; }
+.m-evalbase .eb-jidx { font-size: 11px; color: var(--text-3); text-align: right; }
+.m-evalbase .eb-jtrack { position: relative; height: 22px; margin: 0 12px; }
+.m-evalbase .eb-jline { position: absolute; left: 0; right: 0; top: 50%; height: 2px; background: var(--border); border-radius: 99px; transform: translateY(-50%); }
+.m-evalbase .eb-jdot { position: absolute; top: 50%; width: 22px; height: 22px; border-radius: 50%; transform: translate(-50%, -50%); display: grid; place-items: center; font-style: normal; font-family: var(--mono); font-size: 10px; font-weight: 750; color: #fff; background: var(--tone, var(--c-blue)); border: 2px solid var(--surface); box-shadow: var(--shadow-sm); }
+.m-evalbase .eb-jticks { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-3); margin: 2px 12px 0 44px; }
+.m-evalbase .eb-g10 { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; }
+.m-evalbase .eb-run { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 6px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface); font-size: 12px; }
+.m-evalbase .eb-run.ok { border-color: color-mix(in srgb, var(--good) 55%, var(--border)); background: color-mix(in srgb, var(--good) 9%, var(--surface)); }
+.m-evalbase .eb-run.no { border-color: color-mix(in srgb, var(--bad) 55%, var(--border)); background: color-mix(in srgb, var(--bad) 9%, var(--surface)); }
+.m-evalbase .eb-run small { color: var(--text-3); font-size: 11px; }
+.m-evalbase .eb-run b { font-size: 14px; color: var(--text); }
 @media (max-width: 720px) {
   .m-evalbase .eb-gate3 { grid-template-columns: minmax(0, 1fr); }
   .m-evalbase .eb-dots30 { grid-template-columns: repeat(10, minmax(0, 1fr)); }
   .m-evalbase .eb-ms-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .m-evalbase .eb-g10 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .m-evalbase .bar-row .bt { flex-wrap: wrap; height: auto; min-height: 22px; row-gap: 2px; }
 .m-evalbase .bar-row .bf { flex: none; }
@@ -2930,6 +3225,9 @@
         section('评测自己的缺点：如实讲', { hint: '点 8 块生产短板警示灯看真实数字与补齐计划' },
           weaknessRadar(scope)),
 
+        section('评测抖动、统计误差与上线门禁风险：一次 80% 一次 60% 合理吗？', { hint: '六场景置信区间尺 · 三类误差与 Judge 信号 · 阈值赌博模拟 · 4 步补齐与立改 5 件事' },
+          varianceStatsLab(scope)),
+
         section('CLI 工具的四层评测与门禁保障', { hint: '契约生成 · Agent 友好对比 · 轨迹量化 · 鉴权避坑动画' },
           h('p', { html: 'Agent 干活靠调 CLI。光测模型不够，必须把工具本身按<b>契约单一来源 → Agent 友好设计 → 轨迹量化评测 → 线上真实鉴权</b>四层全部管住：' }),
           cliEvalStage(scope)),
@@ -2979,6 +3277,11 @@
             { t: '在 System Prompt 末尾加一句「请绝对不要删除测试和修改无关文件」', why: '单靠堆 Prompt 无法对抗 Reward Hacking，而且 Prompt 越堆越长会互相打架。' },
             { t: '沙箱做特权分离（隐藏测试与评分器隔离）+ 在单测后叠加 LLM Diff 安全否决裁判', ok: true, why: 'Anthropic / SplitBench 强调把隐藏测试与评分环境放到 Agent 不可访问的特权层；Spotify 用独立 LLM Diff Veto 自动拦截 ~25% 越界和删测会话。' },
             { t: '放弃自动化单测，全部退回人工逐行审查', why: '全人工无法支撑高频迭代；正确做法是瑞士奶酪多层防线，把人工留给高风险抽检与裁判校准。' },
+          ] }),
+          quiz({ q: '通用问答 198 题上，新版本准确率从 86.77% 升到 87.63%（+0.86pp）；同时某题 5 次 Judge 得分 92/65/88/70/85（σ=11.9）。怎么看？', opts: [
+            { t: '+0.86pp 说明新版本明显变好；σ=11.9 的题抖动太大，直接从评测集删掉', why: '完全相反！+0.86pp 不到半个标准误（SE≈1.9pp）属于纯噪声；而高方差题暴露了回答或细则的模糊地带，是人工复核的黄金信号。' },
+            { t: '+0.86pp 落在标准误噪声内不能宣称提升；σ=11.9 的高方差题是模糊地带信号，应优先送人工复核', ok: true, why: '点估计必须看标准误与 95% 置信区间（阈值要设在 2×SE 外）；Judge 方差大的题比稳定 83 分的题更值得专家优先审，效率远高于随机抽检。' },
+            { t: '把 198 题原样跑 5 遍并当成 990 个独立样本算显著性，就能证明 +0.86pp 显著', why: '把重复运行当独立样本是典型统计陷阱：算出来的置信区间会缩窄到只有应有宽度的一半，制造假显著！' },
           ] })),
 
         section('面试时 15 秒怎么说', { hint: '支持 15 秒节奏演练与话术避坑翻牌' },
